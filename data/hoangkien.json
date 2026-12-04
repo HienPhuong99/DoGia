@@ -1,5 +1,5 @@
 {
- "time": "2026-12-03T08:25:21+07:00",
+ "time": "2026-12-04T10:47:35+07:00",
  "items": [
   {
    "url": "https://www.hoangkien.com/iphone-15-pro-max-256gb",
@@ -7,13 +7,77 @@
    "cap": "256GB",
    "color": "Titan Đen",
    "condition": "Pin Zin 8X",
-   "price": 19500000
+   "price": 19000000
   },
   {
    "url": "https://www.hoangkien.com/iphone-15-pro-max-256gb",
    "model": "iPhone 15 Pro Max",
    "cap": "256GB",
    "color": "Titan Đen",
+   "condition": "Pin Zin 9X",
+   "price": 19400000
+  },
+  {
+   "url": "https://www.hoangkien.com/iphone-15-pro-max-256gb",
+   "model": "iPhone 15 Pro Max",
+   "cap": "256GB",
+   "color": "Titan Đen",
+   "condition": "Pin sạc ít 100%",
+   "price": 20100000
+  },
+  {
+   "url": "https://www.hoangkien.com/iphone-15-pro-max-256gb",
+   "model": "iPhone 15 Pro Max",
+   "cap": "256GB",
+   "color": "Titan Đen",
+   "condition": "Máy New Trần 100%",
+   "price": 22400000
+  },
+  {
+   "url": "https://www.hoangkien.com/iphone-15-pro-max-256gb",
+   "model": "iPhone 15 Pro Max",
+   "cap": "256GB",
+   "color": "Titan Xanh",
+   "condition": "Pin Zin 8X",
+   "price": 19000000
+  },
+  {
+   "url": "https://www.hoangkien.com/iphone-15-pro-max-256gb",
+   "model": "iPhone 15 Pro Max",
+   "cap": "256GB",
+   "color": "Titan Xanh",
+   "condition": "Pin Zin 9X",
+   "price": 19400000
+  },
+  {
+   "url": "https://www.hoangkien.com/iphone-15-pro-max-256gb",
+   "model": "iPhone 15 Pro Max",
+   "cap": "256GB",
+   "color": "Titan Xanh",
+   "condition": "Pin sạc ít 100%",
+   "price": 20100000
+  },
+  {
+   "url": "https://www.hoangkien.com/iphone-15-pro-max-256gb",
+   "model": "iPhone 15 Pro Max",
+   "cap": "256GB",
+   "color": "Titan Xanh",
+   "condition": "Máy New Trần 100%",
+   "price": 22400000
+  },
+  {
+   "url": "https://www.hoangkien.com/iphone-15-pro-max-256gb",
+   "model": "iPhone 15 Pro Max",
+   "cap": "256GB",
+   "color": "Titan Trắng",
+   "condition": "Pin Zin 8X",
+   "price": 19500000
+  },
+  {
+   "url": "https://www.hoangkien.com/iphone-15-pro-max-256gb",
+   "model": "iPhone 15 Pro Max",
+   "cap": "256GB",
+   "color": "Titan Trắng",
    "condition": "Pin Zin 9X",
    "price": 19900000
   },
@@ -21,7 +85,7 @@
    "url": "https://www.hoangkien.com/iphone-15-pro-max-256gb",
    "model": "iPhone 15 Pro Max",
    "cap": "256GB",
-   "color": "Titan Đen",
+   "color": "Titan Trắng",
    "condition": "Pin sạc ít 100%",
    "price": 20600000
   },
@@ -29,7 +93,7 @@
    "url": "https://www.hoangkien.com/iphone-15-pro-max-256gb",
    "model": "iPhone 15 Pro Max",
    "cap": "256GB",
-   "color": "Titan Đen",
+   "color": "Titan Trắng",
    "condition": "Máy New Trần 100%",
    "price": 22900000
   },
@@ -37,7 +101,7 @@
    "url": "https://www.hoangkien.com/iphone-15-pro-max-256gb",
    "model": "iPhone 15 Pro Max",
    "cap": "256GB",
-   "color": "Titan Xanh",
+   "color": "Titan tự nhiên",
    "condition": "Pin Zin 8X",
    "price": 19500000
   },
@@ -45,7 +109,7 @@
    "url": "https://www.hoangkien.com/iphone-15-pro-max-256gb",
    "model": "iPhone 15 Pro Max",
    "cap": "256GB",
-   "color": "Titan Xanh",
+   "color": "Titan tự nhiên",
    "condition": "Pin Zin 9X",
    "price": 19900000
   },
@@ -53,7 +117,7 @@
    "url": "https://www.hoangkien.com/iphone-15-pro-max-256gb",
    "model": "iPhone 15 Pro Max",
    "cap": "256GB",
-   "color": "Titan Xanh",
+   "color": "Titan tự nhiên",
    "condition": "Pin sạc ít 100%",
    "price": 20600000
   },
@@ -61,81 +125,17 @@
    "url": "https://www.hoangkien.com/iphone-15-pro-max-256gb",
    "model": "iPhone 15 Pro Max",
    "cap": "256GB",
-   "color": "Titan Xanh",
+   "color": "Titan tự nhiên",
    "condition": "Máy New Trần 100%",
    "price": 22900000
   },
   {
-   "url": "https://www.hoangkien.com/iphone-15-pro-max-256gb",
-   "model": "iPhone 15 Pro Max",
-   "cap": "256GB",
-   "color": "Titan Trắng",
-   "condition": "Pin Zin 8X",
-   "price": 20000000
-  },
-  {
-   "url": "https://www.hoangkien.com/iphone-15-pro-max-256gb",
-   "model": "iPhone 15 Pro Max",
-   "cap": "256GB",
-   "color": "Titan Trắng",
-   "condition": "Pin Zin 9X",
-   "price": 20400000
-  },
-  {
-   "url": "https://www.hoangkien.com/iphone-15-pro-max-256gb",
-   "model": "iPhone 15 Pro Max",
-   "cap": "256GB",
-   "color": "Titan Trắng",
-   "condition": "Pin sạc ít 100%",
-   "price": 21100000
-  },
-  {
-   "url": "https://www.hoangkien.com/iphone-15-pro-max-256gb",
-   "model": "iPhone 15 Pro Max",
-   "cap": "256GB",
-   "color": "Titan Trắng",
-   "condition": "Máy New Trần 100%",
-   "price": 23400000
-  },
-  {
-   "url": "https://www.hoangkien.com/iphone-15-pro-max-256gb",
-   "model": "iPhone 15 Pro Max",
-   "cap": "256GB",
-   "color": "Titan tự nhiên",
-   "condition": "Pin Zin 8X",
-   "price": 20000000
-  },
-  {
-   "url": "https://www.hoangkien.com/iphone-15-pro-max-256gb",
-   "model": "iPhone 15 Pro Max",
-   "cap": "256GB",
-   "color": "Titan tự nhiên",
-   "condition": "Pin Zin 9X",
-   "price": 20400000
-  },
-  {
-   "url": "https://www.hoangkien.com/iphone-15-pro-max-256gb",
-   "model": "iPhone 15 Pro Max",
-   "cap": "256GB",
-   "color": "Titan tự nhiên",
-   "condition": "Pin sạc ít 100%",
-   "price": 21100000
-  },
-  {
-   "url": "https://www.hoangkien.com/iphone-15-pro-max-256gb",
-   "model": "iPhone 15 Pro Max",
-   "cap": "256GB",
-   "color": "Titan tự nhiên",
-   "condition": "Máy New Trần 100%",
-   "price": 23400000
-  },
-  {
    "url": "https://www.hoangkien.com/iphone-15-pro-max-512gb",
    "model": "iPhone 15 Pro Max",
    "cap": "512GB",
    "color": "Titan Đen",
    "condition": "Pin Zin 8X",
-   "price": 21500000
+   "price": 20500000
   },
   {
    "url": "https://www.hoangkien.com/iphone-15-pro-max-512gb",
@@ -143,7 +143,7 @@
    "cap": "512GB",
    "color": "Titan Đen",
    "condition": "Pin Zin 9X",
-   "price": 21900000
+   "price": 20900000
   },
   {
    "url": "https://www.hoangkien.com/iphone-15-pro-max-512gb",
@@ -151,7 +151,7 @@
    "cap": "512GB",
    "color": "Titan Đen",
    "condition": "Pin sạc ít 100%",
-   "price": 22600000
+   "price": 21600000
   },
   {
    "url": "https://www.hoangkien.com/iphone-15-pro-max-512gb",
@@ -159,7 +159,7 @@
    "cap": "512GB",
    "color": "Titan Xanh",
    "condition": "Pin Zin 8X",
-   "price": 21500000
+   "price": 20500000
   },
   {
    "url": "https://www.hoangkien.com/iphone-15-pro-max-512gb",
@@ -167,7 +167,7 @@
    "cap": "512GB",
    "color": "Titan Xanh",
    "condition": "Pin Zin 9X",
-   "price": 21900000
+   "price": 20900000
   },
   {
    "url": "https://www.hoangkien.com/iphone-15-pro-max-512gb",
@@ -175,7 +175,7 @@
    "cap": "512GB",
    "color": "Titan Xanh",
    "condition": "Pin sạc ít 100%",
-   "price": 22600000
+   "price": 21600000
   },
   {
    "url": "https://www.hoangkien.com/iphone-15-pro-max-512gb",
@@ -183,7 +183,7 @@
    "cap": "512GB",
    "color": "Titan Trắng",
    "condition": "Pin Zin 8X",
-   "price": 21500000
+   "price": 21000000
   },
   {
    "url": "https://www.hoangkien.com/iphone-15-pro-max-512gb",
@@ -191,7 +191,7 @@
    "cap": "512GB",
    "color": "Titan Trắng",
    "condition": "Pin Zin 9X",
-   "price": 21900000
+   "price": 21400000
   },
   {
    "url": "https://www.hoangkien.com/iphone-15-pro-max-512gb",
@@ -199,7 +199,7 @@
    "cap": "512GB",
    "color": "Titan Trắng",
    "condition": "Pin sạc ít 100%",
-   "price": 22600000
+   "price": 22100000
   },
   {
    "url": "https://www.hoangkien.com/iphone-15-pro-max-512gb",
@@ -207,7 +207,7 @@
    "cap": "512GB",
    "color": "Titan tự nhiên",
    "condition": "Pin Zin 8X",
-   "price": 21500000
+   "price": 21000000
   },
   {
    "url": "https://www.hoangkien.com/iphone-15-pro-max-512gb",
@@ -215,7 +215,7 @@
    "cap": "512GB",
    "color": "Titan tự nhiên",
    "condition": "Pin Zin 9X",
-   "price": 21900000
+   "price": 21400000
   },
   {
    "url": "https://www.hoangkien.com/iphone-15-pro-max-512gb",
@@ -223,7 +223,7 @@
    "cap": "512GB",
    "color": "Titan tự nhiên",
    "condition": "Pin sạc ít 100%",
-   "price": 22600000
+   "price": 22100000
   },
   {
    "url": "https://www.hoangkien.com/iphone-15-pro-max-512gb",
@@ -231,7 +231,7 @@
    "cap": "512GB",
    "color": "Titan Đen",
    "condition": "Máy New Trần 100%",
-   "price": 24600000
+   "price": 23600000
   },
   {
    "url": "https://www.hoangkien.com/iphone-15-pro-max-512gb",
@@ -239,7 +239,7 @@
    "cap": "512GB",
    "color": "Titan Xanh",
    "condition": "Máy New Trần 100%",
-   "price": 24600000
+   "price": 23600000
   },
   {
    "url": "https://www.hoangkien.com/iphone-15-pro-max-512gb",
@@ -247,7 +247,7 @@
    "cap": "512GB",
    "color": "Titan Trắng",
    "condition": "Máy New Trần 100%",
-   "price": 24600000
+   "price": 24100000
   },
   {
    "url": "https://www.hoangkien.com/iphone-15-pro-max-512gb",
@@ -255,7 +255,7 @@
    "cap": "512GB",
    "color": "Titan tự nhiên",
    "condition": "Máy New Trần 100%",
-   "price": 24600000
+   "price": 24100000
   },
   {
    "url": "https://www.hoangkien.com/iphone-16-pro-max-256gb",
@@ -263,7 +263,7 @@
    "cap": "256GB",
    "color": "Titan Đen",
    "condition": "Pin Zin 8X",
-   "price": 24500000
+   "price": 23500000
   },
   {
    "url": "https://www.hoangkien.com/iphone-16-pro-max-256gb",
@@ -271,7 +271,7 @@
    "cap": "256GB",
    "color": "Titan Đen",
    "condition": "Pin Zin 9X",
-   "price": 25000000
+   "price": 24000000
   },
   {
    "url": "https://www.hoangkien.com/iphone-16-pro-max-256gb",
@@ -279,7 +279,7 @@
    "cap": "256GB",
    "color": "Titan Đen",
    "condition": "Pin sạc ít 100%",
-   "price": 26000000
+   "price": 25000000
   },
   {
    "url": "https://www.hoangkien.com/iphone-16-pro-max-256gb",
@@ -287,7 +287,7 @@
    "cap": "256GB",
    "color": "Titan Đen",
    "condition": "Máy New Trần 100%",
-   "price": 28300000
+   "price": 27300000
   },
   {
    "url": "https://www.hoangkien.com/iphone-16-pro-max-256gb",
@@ -295,7 +295,7 @@
    "cap": "256GB",
    "color": "Titan Trắng",
    "condition": "Pin Zin 8X",
-   "price": 24500000
+   "price": 23500000
   },
   {
    "url": "https://www.hoangkien.com/iphone-16-pro-max-256gb",
@@ -303,7 +303,7 @@
    "cap": "256GB",
    "color": "Titan Trắng",
    "condition": "Pin Zin 9X",
-   "price": 25000000
+   "price": 24000000
   },
   {
    "url": "https://www.hoangkien.com/iphone-16-pro-max-256gb",
@@ -311,7 +311,7 @@
    "cap": "256GB",
    "color": "Titan Trắng",
    "condition": "Pin sạc ít 100%",
-   "price": 26000000
+   "price": 25000000
   },
   {
    "url": "https://www.hoangkien.com/iphone-16-pro-max-256gb",
@@ -319,7 +319,7 @@
    "cap": "256GB",
    "color": "Titan Trắng",
    "condition": "Máy New Trần 100%",
-   "price": 28300000
+   "price": 27300000
   },
   {
    "url": "https://www.hoangkien.com/iphone-16-pro-max-256gb",
@@ -327,7 +327,7 @@
    "cap": "256GB",
    "color": "Titan Tự Nhiên",
    "condition": "Pin Zin 8X",
-   "price": 24500000
+   "price": 23500000
   },
   {
    "url": "https://www.hoangkien.com/iphone-16-pro-max-256gb",
@@ -335,7 +335,7 @@
    "cap": "256GB",
    "color": "Titan Tự Nhiên",
    "condition": "Pin Zin 9X",
-   "price": 25000000
+   "price": 24000000
   },
   {
    "url": "https://www.hoangkien.com/iphone-16-pro-max-256gb",
@@ -343,7 +343,7 @@
    "cap": "256GB",
    "color": "Titan Tự Nhiên",
    "condition": "Pin sạc ít 100%",
-   "price": 26000000
+   "price": 25000000
   },
   {
    "url": "https://www.hoangkien.com/iphone-16-pro-max-256gb",
@@ -351,7 +351,7 @@
    "cap": "256GB",
    "color": "Titan Tự Nhiên",
    "condition": "Máy New Trần 100%",
-   "price": 28300000
+   "price": 27300000
   },
   {
    "url": "https://www.hoangkien.com/iphone-16-pro-max-256gb",
@@ -359,7 +359,7 @@
    "cap": "256GB",
    "color": "Titan Sa Mạc",
    "condition": "Pin Zin 8X",
-   "price": 24500000
+   "price": 23500000
   },
   {
    "url": "https://www.hoangkien.com/iphone-16-pro-max-256gb",
@@ -367,7 +367,7 @@
    "cap": "256GB",
    "color": "Titan Sa Mạc",
    "condition": "Pin Zin 9X",
-   "price": 25000000
+   "price": 24000000
   },
   {
    "url": "https://www.hoangkien.com/iphone-16-pro-max-256gb",
@@ -375,7 +375,7 @@
    "cap": "256GB",
    "color": "Titan Sa Mạc",
    "condition": "Pin sạc ít 100%",
-   "price": 26000000
+   "price": 25000000
   },
   {
    "url": "https://www.hoangkien.com/iphone-16-pro-max-256gb",
@@ -383,7 +383,7 @@
    "cap": "256GB",
    "color": "Titan Sa Mạc",
    "condition": "Máy New Trần 100%",
-   "price": 28300000
+   "price": 27300000
   }
  ]
 }
