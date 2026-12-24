@@ -138,6 +138,13 @@ const mergedBaseline = T.mergePricePoints(
 );
 assert.deepStrictEqual(mergedBaseline.map(x => x.p), [21400000, 20900000, 19900000], 'Không được mất baseline 21.4tr từ history');
 
+// 9b2. Hồi quy Claude-Sub (f83b69d): khi tab "Biến động" (basePts) có lịch sử sớm hơn history -> giữ baseline của basePts
+const mergedLogOlder = T.mergePricePoints(
+  [{ t: null, p: 25000000 }, { t: T.parseLocalIsoDate('2026-10-24'), p: 24300000 }, { t: T.parseLocalIsoDate('2026-11-18'), p: 22400000 }],
+  [['', 24300000], ['2026-11-18', 22400000]]
+);
+assert.deepStrictEqual(mergedLogOlder.map(x => x.p), [25000000, 24300000, 22400000], 'Không được mất baseline 25tr từ tab Biến động');
+
 // 9c. Hồi quy Claude-Sub #4: parseTargetInput hỗ trợ "17,5 triệu", "500k", chặn số mơ hồ "17.5"
 assert.strictEqual(T.parseTargetInput('17,5 triệu'), 17500000);
 assert.strictEqual(T.parseTargetInput('17.5tr'), 17500000);

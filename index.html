@@ -939,7 +939,7 @@ function parseLocalIsoDate(s) {
 }
 function mergePricePoints(basePts, historyEntries) {
   const dayKey = t => t ? `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}` : '';
-  const byDay = new Map();
+  const histPts = [];
   if (Array.isArray(historyEntries)) {
     for (const entry of historyEntries) {
       if (!Array.isArray(entry) || entry.length < 2) continue;
@@ -947,17 +947,26 @@ function mergePricePoints(basePts, historyEntries) {
       if (!Number.isFinite(p) || p < 0) continue;
       const t = ds === '' || ds == null ? null : parseLocalIsoDate(ds);
       if (ds !== '' && ds != null && !t) continue;
-      byDay.set(dayKey(t), { t, p });
+      histPts.push({ t, p });
     }
   }
+  const cleanBase = [];
   if (Array.isArray(basePts)) {
     for (const pt of basePts) {
       if (!pt || !Number.isFinite(pt.p)) continue;
       const t = pt.t instanceof Date && !isNaN(+pt.t) ? pt.t : null;
-      const dk = dayKey(t);
-      if (dk === '' && byDay.has('')) continue;
-      byDay.set(dk, { t, p: pt.p });
+      cleanBase.push({ t, p: pt.p });
     }
+  }
+  const firstDated = arr => arr.reduce((m, x) => x.t && +x.t < m ? +x.t : m, Infinity);
+  const histFirst = firstDated(histPts), baseFirst = firstDated(cleanBase);
+  const byDay = new Map();
+  for (const pt of histPts) byDay.set(dayKey(pt.t), pt);
+  for (const pt of cleanBase) {
+    const dk = dayKey(pt.t);
+    // Chỉ giữ baseline t=null của history khi history bắt đầu sớm hơn basePts
+    if (dk === '' && byDay.has('') && histFirst < baseFirst) continue;
+    byDay.set(dk, pt);
   }
   const sorted = [...byDay.values()].sort((a, b) => (a.t ? +a.t : -Infinity) - (b.t ? +b.t : -Infinity));
   return sorted.filter((x, i) => i === 0 || x.p !== sorted[i - 1].p);
