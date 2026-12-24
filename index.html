@@ -326,6 +326,7 @@ dialog.closing{transform:translate3d(0,100%,0);opacity:1;transition:transform .2
     <div class="kpis" id="kpis"></div>
     <div id="track-area">
       <div class="grid">
+        <section class="card wide" id="seenCard" hidden><h3>👀 Từ lần xem trước <small id="seenNote"></small> <button type="button" class="linkbtn" id="seenOk">Đã xem</button></h3><div class="feed" id="seenList"></div></section>
         <section class="card wide alert-card" id="alertCard" hidden><h3>🎯 Chạm giá mục tiêu <small id="alertNote"></small></h3><div class="feed" id="alertList"></div></section>
         <section class="card wide" id="feedCard" hidden><h3>Biến động giá gần đây <small id="feedNote"></small></h3><div class="feed" id="feed"></div></section>
         <section class="card"><h3>Giảm giá mạnh nhất <small id="periodA"></small></h3><div id="moversDown"></div></section>
@@ -335,7 +336,7 @@ dialog.closing{transform:translate3d(0,100%,0);opacity:1;transition:transform .2
         <summary>⇄ Radar lên đời — so sánh nhanh PA1 vs PA2</summary>
         <div id="radarBody"><div class="sub" style="margin-top:8px">Mở mục này để xếp hạng nhanh các máy nâng cấp theo số tiền bù thấp nhất.</div></div>
       </details>
-      <h3 style="margin:18px 0 8px">Bảng theo dõi giá <small>bấm vào một dòng để xem lịch sử giá</small></h3>
+      <h3 style="margin:18px 0 8px">Bảng theo dõi giá <small>bấm vào một dòng để xem lịch sử giá</small> <button type="button" class="linkbtn" id="csv">Xuất CSV</button></h3>
       <div class="tablewrap"><table id="track"><thead id="tHead"></thead><tbody id="tBody"></tbody></table></div>
     </div>
     <div class="grid" id="countCharts"></div>
@@ -353,7 +354,7 @@ const RANGES = [[7, '7 ngày'], [30, '30 ngày'], [90, '90 ngày'], [0, 'Tất c
 const DAY = 864e5, TOP = 15, NEW_DAYS = 3, LOG_TAB = 'Biến động';
 const today = new Date(); today.setHours(0, 0, 0, 0);
 const S = { link: '', id: '', gid: '0', headers: [], rows: [], cols: [], role: {}, log: null, history: null,
-  q: '', group: '', watchOnly: false, hitOnly: false, sortK: 'chg', sortDir: 1, rawJ: null, rawDir: 1, range: 30, watch: new Set(), targets: Object.create(null), items: [], open: null,
+  q: '', group: '', watchOnly: false, hitOnly: false, sortK: 'chg', sortDir: 1, rawJ: null, rawDir: 1, range: 30, watch: new Set(), targets: Object.create(null), items: [], view: [], seen: null, open: null,
   cmp15Open: false, cmpPickOpen: false, cmpModel: '', cmp15Key: '', cmpDstKey: '', cmp15Fee: 'ext', radarSrc: '',
   upMode: 'pa1', hk: { type: 'bh', pin: 90, pinCase: '', dHinh: 0, dT: 0, price: '', color: '', for: '' }, hkData: null,
   tamLive: { map: new Map(), at: 0, loading: false, err: false } };
@@ -700,7 +701,35 @@ function renderKpis(rows, items) {
   } else k.push(['Số dòng', fmt(rows.length), S.group || 'toàn bộ dữ liệu']);
   $('kpis').innerHTML = k.map(([t, b, s], n) => `<div class="kpi" style="--i:${n}"><span>${esc(t)}</span><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
 }
+function seenNow() { // giá hiện tại của từng mẫu; trùng key thì lấy dòng đầu
+  const cur = Object.create(null);
+  for (const i of S.items) if (!cur[i.key]) cur[i.key] = { s: i.sheetV, l: i.tiers ? i.v : null };
+  return cur;
+}
+const seenKey = () => `seen:${S.id}:${S.gid}:${S.headers[S.role.value] || ''}`; // đổi "Cột giá" thì so riêng
+function recordSeen(ack) {
+  if (!S.items.length) { S.seen = null; return; }
+  let old = null; try { old = JSON.parse(localStorage.getItem(seenKey())); } catch { }
+  const seen = rollSeen(old, seenNow(), Date.now());
+  if (ack) seen.base = seen.last;
+  S.seen = seen.base;
+  try { localStorage.setItem(seenKey(), JSON.stringify(seen)); } catch { }
+}
+function renderSeen() {
+  const { changed, added, removed } = diffSeen(S.seen, seenNow());
+  $('seenCard').hidden = !(changed.length || added || removed);
+  if ($('seenCard').hidden) return;
+  const dn = changed.filter(c => c.to < c.from).length, up = changed.length - dn;
+  $('seenNote').textContent = [dn && `↓ ${dn} mẫu giảm`, up && `↑ ${up} mẫu tăng`, added && `${added} mẫu mới`, removed && `${removed} mẫu không còn`]
+    .filter(Boolean).join(' · ') + ` · so với ${fmtTime(new Date(S.seen.t))}`;
+  $('seenList').innerHTML = changed.slice(0, 8).map(c => {
+    const i = S.items.find(x => x.key === c.key);
+    return `<div class="mv" data-k="${esc(c.key)}"><span class="ml">${esc(i.label)}<div class="pgrp">${esc(i.group)}</div></span>
+      <span class="n"><s>${fmtC(c.from)}</s> <b>${fmt(c.to)}</b></span>${chg(c.to - c.from, c.from)}</div>`;
+  }).join('') + (changed.length > 8 ? `<div class="more">và ${changed.length - 8} mẫu khác</div>` : '');
+}
 function renderTracking(items, t0, hitItems = []) {
+  renderSeen();
   // Cảnh báo chạm giá mục tiêu
   $('alertCard').hidden = !hitItems.length;
   if (hitItems.length) {
@@ -735,6 +764,7 @@ function renderTracking(items, t0, hitItems = []) {
   $('tHead').innerHTML = '<tr>' + cols.map(([k, t, c]) => `<th data-k="${k}" class="${c}">${t}${S.sortK === k ? (S.sortDir > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('') + '</tr>';
   const key = { label: i => i.label, v: i => i.v, chg: i => i.pc, lastT: i => +(i.lastT || 0), pos: i => i.hi === i.lo ? .5 : (i.v - i.lo) / (i.hi - i.lo) }[S.sortK];
   const list = key ? [...items].sort((a, b) => { const x = key(a), y = key(b); return S.sortDir * (typeof x === 'string' ? x.localeCompare(y, 'vi') : x - y); }) : items;
+  S.view = list;
   const cutoff = +today - NEW_DAYS * DAY;
   $('tBody').innerHTML = list.map(i => {
     const evT = evaluateTarget(i.v, S.targets[i.key]);
@@ -1025,6 +1055,41 @@ function buildUpgradeLeaderboard({ srcKey, srcV, O_HK, feeMin, feeMax, D_T = 0, 
   out.sort((a, b) => a.bestBu[0] - b.bestBu[0] || a.N - b.N);
   return out;
 }
+// "Từ lần xem trước": seen = {base, last}, mỗi bản chụp là {t, p: {key: {s: giá sheet, l: giá live hoặc null}}}.
+// Rời trang quá 30 phút rồi quay lại thì tính là lượt xem mới: bản chụp cuối của lượt trước thành mốc so sánh.
+const SEEN_GAP = 30 * 60e3;
+function rollSeen(seen, cur, now) {
+  const ok = x => x && Number.isFinite(x.t) && x.p && typeof x.p === 'object';
+  const last = ok(seen?.last) ? seen.last : null, p = Object.create(null);
+  // Lần này không tải được giá live thì giữ giá live đã biết, để lần sau vẫn so được
+  for (const k of Object.keys(cur)) p[k] = { s: cur[k].s, l: cur[k].l ?? last?.p[k]?.l ?? null };
+  const next = { t: now, p };
+  if (!last) return { base: next, last: next };
+  return { base: Math.abs(now - last.t) > SEEN_GAP || !ok(seen.base) ? last : seen.base, last: next };
+}
+function diffSeen(base, cur) {
+  const keys = Object.keys(cur), known = keys.filter(k => base?.p[k]);
+  if (!known.length) return { changed: [], added: 0, removed: 0 }; // lần đầu, hoặc sheet đổi hẳn cấu trúc
+  const changed = [];
+  for (const k of known) {
+    const a = base.p[k], b = cur[k], live = Number.isFinite(a.l) && Number.isFinite(b.l); // live so với live, sheet so với sheet
+    const from = live ? a.l : a.s, to = live ? b.l : b.s;
+    if (Number.isFinite(from) && Number.isFinite(to) && from !== to) changed.push({ key: k, from, to });
+  }
+  changed.sort((x, y) => (x.to - x.from) / (x.from || 1) - (y.to - y.from) / (y.from || 1));
+  return { changed, added: keys.length - known.length, removed: Object.keys(base.p).filter(k => !cur[k]).length };
+}
+function historyCsv(items) {
+  const cell = v => {
+    if (typeof v === 'number') return String(v);
+    const t = String(v ?? '');
+    return `"${(/^\s*[=+\-@]/.test(t) ? "'" + t : t).replace(/"/g, '""')}"`; // chặn công thức khi mở bằng Excel
+  };
+  const day = t => t ? `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}` : 'Trước đó';
+  const rows = [['Nhóm', 'Sản phẩm', 'Ngày', 'Giá', 'Chênh lệch']];
+  for (const i of items) i.pts.forEach((x, n) => rows.push([i.group, i.label, day(x.t), x.p, n ? x.p - i.pts[n - 1].p : '']));
+  return '\ufeff' + rows.map(r => r.map(cell).join(',')).join('\r\n') + '\r\n';
+}
 /* </price-tools> */
 function loadUpgradePrefs() {
   try {
@@ -1103,7 +1168,7 @@ async function fetchTamLive(force) {
       if (!map.size) throw 0;
       L.map = map; L.at = Date.now(); L.err = false;
       if (S.id === DEFAULT_ID && S.rows.length) {
-        S.items = buildItems();
+        S.items = buildItems(); recordSeen();
         render();
       }
     } catch {
@@ -1420,7 +1485,7 @@ async function load(link, live) {
       $('report').classList.add('intro'); setTimeout(() => $('report').classList.remove('intro'), 1600);
     }
     S.log = parseLog(log, text);
-    S.items = buildItems();
+    S.items = buildItems(); recordSeen();
     $('report').hidden = false;
     $('status').innerHTML = `Cập nhật lúc <b>${fmtTime(time)}</b> · ${auto ? 'quét tự động lúc 10:00 sáng hằng ngày' : 'lấy trực tiếp từ Google Sheet'}`;
     if (!live) $('scanNote').textContent = auto
@@ -1467,11 +1532,18 @@ document.addEventListener('keydown', e => {
 for (const r of ['value', 'cmp', 'group', 'date']) $('r-' + r).addEventListener('change', e => {
   S.role[r] = e.target.value === '' ? null : +e.target.value;
   if (r === 'group') S.group = '';
-  S.items = buildItems(); render();
+  S.items = buildItems(); recordSeen(); render();
 });
 document.addEventListener('click', e => {
   const t = e.target;
   if (t.closest('a')) return;
+  if (t.id === 'seenOk') { recordSeen(true); render(); return; }
+  if (t.id === 'csv') {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([historyCsv(S.view)], { type: 'text/csv;charset=utf-8' }));
+    a.download = `lich-su-gia-${new Date().toLocaleDateString('sv')}.csv`; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1e4); return;
+  }
   const rb = t.closest('[data-r]'); if (rb) { S.range = +rb.dataset.r; render(); return; }
   const st = t.closest('[data-star]');
   if (st) {

@@ -20,7 +20,7 @@ assert.ok(calcMatch, 'Thiếu khối <upgrade-calc>');
 assert.ok(toolsMatch, 'Thiếu khối <price-tools>');
 
 const C = new Function(calcMatch[0] + '\nreturn { hkTier, hkLookup, calcPA1, calcThuHK, compareUpgrade, COLOR_MAP };')();
-const T = new Function(toolsMatch[0] + '\nreturn { safeHttpUrl, safePct, sanitizeTargets, parseTargetInput, evaluateTarget, targetPresets, parseLocalIsoDate, mergePricePoints, computeChartDomain, sanitizeUpgradePrefs, buildUpgradeLeaderboard };')();
+const T = new Function(toolsMatch[0] + '\nreturn { safeHttpUrl, safePct, sanitizeTargets, parseTargetInput, evaluateTarget, targetPresets, parseLocalIsoDate, mergePricePoints, computeChartDomain, sanitizeUpgradePrefs, buildUpgradeLeaderboard, rollSeen, diffSeen, historyCsv };')();
 
 // 3. safeHttpUrl — chặn XSS URL scheme
 assert.deepStrictEqual(T.safeHttpUrl('https://www.tam300.com/iphone/iphone-15-series'), {
@@ -225,5 +225,26 @@ const widgetSrc = fs.readFileSync(path.join(rootDir, 'iphone', 'widget.js'), 'ut
 assert.ok(widgetSrc.includes('<upgrade-calc>'), 'iphone/widget.js phải giữ hợp đồng <upgrade-calc>');
 const reCheck = html.match(/\/\* <upgrade-calc>[\s\S]*?\/\* <\/upgrade-calc> \*\//);
 assert.ok(reCheck && reCheck[0].length > 100);
+
+// 13. "Từ lần xem trước": mốc so sánh chỉ đổi khi quay lại sau 30 phút, live và sheet so riêng
+const H1 = 36e5, first = T.rollSeen(null, { a: { s: 10, l: 9 }, b: { s: 5, l: null } }, H1);
+assert.deepStrictEqual(T.diffSeen(first.base, { a: { s: 10, l: 9 }, b: { s: 5, l: null } }), { changed: [], added: 0, removed: 0 }, 'Lần đầu không báo gì');
+const back = { a: { s: 10, l: 8 }, b: { s: 6, l: null }, c: { s: 1, l: null } };
+let seen = T.rollSeen(first, back, 2 * H1);
+assert.strictEqual(seen.base.t, H1);
+assert.deepStrictEqual(T.diffSeen(seen.base, back), { changed: [{ key: 'a', from: 9, to: 8 }, { key: 'b', from: 5, to: 6 }], added: 1, removed: 0 }, 'Giảm xếp trước tăng, đếm mẫu mới');
+seen = T.rollSeen(seen, back, 2 * H1 + 6e4);
+assert.strictEqual(seen.base.t, H1, 'Tải lại trong 30 phút thì vẫn giữ mốc cũ');
+assert.strictEqual(T.rollSeen(seen, back, 4 * H1).base.t, 2 * H1 + 6e4, 'Quay lại sau 30 phút thì mốc là lần xem trước');
+// live lỗi: không được báo tăng 8 -> 10, và giá live đã biết phải còn để lần sau so tiếp
+const noLive = { a: { s: 10, l: null } }, offline = T.rollSeen(seen, noLive, 4 * H1);
+assert.deepStrictEqual(T.diffSeen(offline.base, noLive).changed, [], 'Mất giá live không phải là đổi giá');
+assert.deepStrictEqual(T.diffSeen(T.rollSeen(offline, { a: { s: 10, l: 7 } }, 6 * H1).base, { a: { s: 10, l: 7 } }).changed, [{ key: 'a', from: 8, to: 7 }]);
+assert.strictEqual(T.diffSeen(first.base, { x: { s: 1, l: null } }).added, 0, 'Sheet đổi hẳn cấu trúc thì coi như lần đầu');
+assert.strictEqual(T.rollSeen({ base: 1, last: { t: 'x' } }, noLive, 5).base.t, 5, 'localStorage hỏng thì bắt đầu lại');
+
+// 14. CSV: BOM, số để dạng số, chặn công thức, nhân đôi dấu nháy
+assert.strictEqual(T.historyCsv([{ group: '=1+1', label: 'Ống 2" x', pts: [{ t: null, p: 20 }, { t: new Date(2026, 11, 4), p: 15 }] }]),
+  '\ufeff"Nhóm","Sản phẩm","Ngày","Giá","Chênh lệch"\r\n"\'=1+1","Ống 2"" x","Trước đó",20,""\r\n"\'=1+1","Ống 2"" x","2026-12-04",15,-5\r\n');
 
 console.log('test_price_tools.js OK');
