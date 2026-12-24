@@ -255,6 +255,27 @@ dialog.closing{transform:translate3d(0,100%,0);opacity:1;transition:transform .2
 .dlg::before{content:"";display:block;width:38px;height:5px;border-radius:3px;background:var(--faint);opacity:.6;margin:0 auto 10px}
 .big{font-size:30px}
 }
+.tbadge{display:inline-block;font-size:11px;font-weight:600;padding:1px 7px;margin-left:6px;border-radius:999px;background:var(--track);color:var(--muted);vertical-align:middle}
+.tbadge.hit{background:var(--down-bg);color:var(--down)}
+.alert-card{border-color:color-mix(in srgb,var(--down) 42%,var(--brd))}
+.target-box{margin-top:12px}
+.target-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+.target-row input[type=text]{flex:1 1 160px;text-align:right;padding:7px 12px;border-radius:12px;font-variant-numeric:tabular-nums}
+.chart .tline{stroke:var(--down);stroke-width:1.6;stroke-dasharray:5 4;opacity:.9}
+.chart .tlabel{font-size:11px;font-weight:600;fill:var(--down)}
+.dlg-acts{display:flex;gap:6px;align-items:center;flex-shrink:0}
+#radarBox{margin:14px 0 12px}
+.radar-controls{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:end;margin:10px 0}
+.radar-controls label.sel{flex:1 1 220px}
+.radar-wrap{overflow-x:auto;border-radius:16px;border:.5px solid var(--line);background:rgb(var(--g)/.35)}
+.radar-tbl{width:100%;border-collapse:collapse;font-size:13px}
+.radar-tbl th,.radar-tbl td{padding:8px 10px;border-bottom:.5px solid var(--line)}
+.radar-tbl tbody tr{cursor:pointer;transition:background-color .16s}
+.radar-tbl tbody tr:hover{background:var(--track)}
+.radar-tbl tr:last-child td{border-bottom:0}
+.radar-best{font-size:11px;font-weight:600;padding:2px 7px;border-radius:999px;background:var(--down-bg);color:var(--down);white-space:nowrap}
+.radar-best.pa1{background:var(--up-bg);color:var(--up)}
+.radar-best.hoa{background:var(--track);color:var(--muted)}
 @keyframes sheet{from{transform:translate3d(0,100%,0)}}
 ::view-transition,::view-transition-group(*){pointer-events:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -305,10 +326,15 @@ dialog.closing{transform:translate3d(0,100%,0);opacity:1;transition:transform .2
     <div class="kpis" id="kpis"></div>
     <div id="track-area">
       <div class="grid">
+        <section class="card wide alert-card" id="alertCard" hidden><h3>🎯 Chạm giá mục tiêu <small id="alertNote"></small></h3><div class="feed" id="alertList"></div></section>
         <section class="card wide" id="feedCard" hidden><h3>Biến động giá gần đây <small id="feedNote"></small></h3><div class="feed" id="feed"></div></section>
         <section class="card"><h3>Giảm giá mạnh nhất <small id="periodA"></small></h3><div id="moversDown"></div></section>
         <section class="card"><h3>Tăng giá mạnh nhất <small id="periodB"></small></h3><div id="moversUp"></div></section>
       </div>
+      <details class="src" id="radarBox">
+        <summary>⇄ Radar lên đời — so sánh nhanh PA1 vs PA2</summary>
+        <div id="radarBody"><div class="sub" style="margin-top:8px">Mở mục này để xếp hạng nhanh các máy nâng cấp theo số tiền bù thấp nhất.</div></div>
+      </details>
       <h3 style="margin:18px 0 8px">Bảng theo dõi giá <small>bấm vào một dòng để xem lịch sử giá</small></h3>
       <div class="tablewrap"><table id="track"><thead id="tHead"></thead><tbody id="tBody"></tbody></table></div>
     </div>
@@ -326,15 +352,17 @@ const DEFAULT_ID = '1pXlE41ArlhpHfkVwq83HpsHe2Y5-L6EhdHxBrqOkNdY';
 const RANGES = [[7, '7 ngày'], [30, '30 ngày'], [90, '90 ngày'], [0, 'Tất cả']];
 const DAY = 864e5, TOP = 15, NEW_DAYS = 3, LOG_TAB = 'Biến động';
 const today = new Date(); today.setHours(0, 0, 0, 0);
-const S = { link: '', id: '', gid: '0', headers: [], rows: [], cols: [], role: {}, log: null,
-  q: '', group: '', watchOnly: false, sortK: 'chg', sortDir: 1, rawJ: null, rawDir: 1, range: 30, watch: new Set(), items: [], open: null,
-  cmp15Open: false, cmpPickOpen: false, cmpModel: '', cmp15Key: '', cmpDstKey: '', cmp15Fee: 'ext',
+const S = { link: '', id: '', gid: '0', headers: [], rows: [], cols: [], role: {}, log: null, history: null,
+  q: '', group: '', watchOnly: false, hitOnly: false, sortK: 'chg', sortDir: 1, rawJ: null, rawDir: 1, range: 30, watch: new Set(), targets: Object.create(null), items: [], open: null,
+  cmp15Open: false, cmpPickOpen: false, cmpModel: '', cmp15Key: '', cmpDstKey: '', cmp15Fee: 'ext', radarSrc: '',
   upMode: 'pa1', hk: { type: 'bh', pin: 90, pinCase: '', dHinh: 0, dT: 0, price: '', color: '', for: '' }, hkData: null,
   tamLive: { map: new Map(), at: 0, loading: false, err: false } };
+let initialItem = '';
+try { initialItem = new URLSearchParams(location.search).get('item') || ''; } catch { }
 
 /* ---------- tiện ích ---------- */
 const $ = id => document.getElementById(id);
-const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd');
 const fmt = n => n.toLocaleString('vi-VN', { maximumFractionDigits: 2 });
 const fmtC = n => Math.abs(n) >= 1e6 ? fmt(+(n / 1e6).toFixed(1)) + ' tr' : Math.abs(n) >= 1e4 ? fmt(Math.round(n / 1e3)) + 'k' : fmt(n);
@@ -343,8 +371,11 @@ const fmtDs = d => `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth(
 const pct = x => (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x * 100).toFixed(1).replace('.', ',') + '%';
 const avg = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0;
 const ago = d => { if (!d) return '—'; const n = Math.round((today - d) / DAY); return n <= 0 ? 'hôm nay' : n === 1 ? 'hôm qua' : `${n} ngày trước`; };
-const chg = (c, base) => !c ? '<span class="chg flat">—</span>'
-  : `<span class="chg ${c < 0 ? 'down' : 'up'}">${c < 0 ? '↓' : '↑'} ${fmtC(Math.abs(c))} · ${pct(c / base)}</span>`;
+const chg = (c, base) => {
+  if (!c) return '<span class="chg flat">—</span>';
+  const p = safePct(c, base);
+  return `<span class="chg ${c < 0 ? 'down' : 'up'}">${c < 0 ? '↓' : '↑'} ${fmtC(Math.abs(c))}${p !== null ? ' · ' + pct(p) : ''}</span>`;
+};
 
 function num(s) { // "32.900.000", "1,234.5", "12,5", "500.000đ" -> số; "256GB" -> null
   s = String(s ?? '').trim();
@@ -495,8 +526,7 @@ function buildItems() {
       raw.push({ t: d, p: sheetV }, { t: today, p: v });
     } else raw.push({ t: d, p: v });
     raw.push({ t: today, p: v });
-    raw.sort((a, b) => (a.t ? +a.t : -Infinity) - (b.t ? +b.t : -Infinity));
-    const pts = raw.filter((x, i) => i === 0 || x.p !== raw[i - 1].p);
+    const pts = mergePricePoints(raw, S.history?.[key]);
     const ps = pts.map(x => x.p);
     const lastT = pts.length > 1 ? pts[pts.length - 1].t : d;
     return { r, key, label: lbl, group: R.group != null ? r[R.group] : '', v, sheetV, tiers: live?.tiers || null,
@@ -517,17 +547,27 @@ function withPeriod(items, t0) {
 
 /* ---------- biểu đồ SVG ---------- */
 function drawLine(el, s, t0, opts = {}) {
+  if (!el || !s || !s.length) return;
   const W = el.clientWidth || 600, H = +el.dataset.h || 200, P = { l: 58, r: 14, t: 14, b: 26 };
   const T0 = +t0, T1 = Math.max(+today, T0 + DAY), span = T1 - T0;
-  const ps = s.map(x => x.p); let lo = Math.min(...ps), hi = Math.max(...ps);
-  if (lo === hi) { lo -= Math.abs(lo) * .05 || 1; hi += Math.abs(hi) * .05 || 1; }
-  const pad = (hi - lo) * .12; lo -= pad; hi += pad;
+  const dom = computeChartDomain(s.map(x => x.p), opts.target);
+  const { lo, hi, pad, targetYMode } = dom;
   const X = t => P.l + (t - T0) / span * (W - P.l - P.r), Y = p => P.t + (hi - p) / (hi - lo) * (H - P.t - P.b);
   let d = `M${X(+s[0].t)},${Y(s[0].p)}`;
   for (let i = 1; i < s.length; i++) d += `H${X(+s[i].t)}V${Y(s[i].p)}`;
   d += `H${X(T1)}`;
   const yt = [lo + pad, (lo + hi) / 2, hi - pad], xt = [T0, (T0 + T1) / 2, T1];
   const estEnd = opts.estUntil ? X(+opts.estUntil) : null;
+  let targetSvg = '';
+  if (targetYMode === 'in') {
+    const ty = Math.min(H - P.b, Math.max(P.t, Y(opts.target)));
+    targetSvg = `<line class="tline" x1="${P.l}" x2="${W - P.r}" y1="${ty}" y2="${ty}"/>`
+      + `<text class="tlabel" x="${W - P.r - 4}" y="${Math.max(P.t + 11, ty - 4)}" text-anchor="end">🎯 Mục tiêu ${fmtC(opts.target)}</text>`;
+  } else if (targetYMode === 'below') {
+    targetSvg = `<text class="tlabel" x="${W - P.r - 4}" y="${H - P.b - 5}" text-anchor="end">↓ Mục tiêu ${fmtC(opts.target)}</text>`;
+  } else if (targetYMode === 'above') {
+    targetSvg = `<text class="tlabel" x="${W - P.r - 4}" y="${P.t + 12}" text-anchor="end">↑ Mục tiêu ${fmtC(opts.target)}</text>`;
+  }
   el.innerHTML = `<svg width="${W}" height="${H}" role="img" aria-label="${esc(opts.label || 'Biểu đồ giá')}">
     <defs><linearGradient id="g-${el.id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--accent);stop-opacity:.28"/><stop offset="1" style="stop-color:var(--accent);stop-opacity:0"/></linearGradient></defs>
     <path d="${d}V${H - P.b}H${X(+s[0].t)}Z" fill="url(#g-${el.id})"/>
@@ -535,6 +575,7 @@ function drawLine(el, s, t0, opts = {}) {
     ${xt.map((t, i) => `<text x="${X(t)}" y="${H - 6}" text-anchor="${['start', 'middle', 'end'][i]}">${fmtDs(new Date(t))}</text>`).join('')}
     ${estEnd ? `<clipPath id="c-${el.id}"><rect x="0" y="0" width="${estEnd}" height="${H}"/></clipPath><clipPath id="d-${el.id}"><rect x="${estEnd}" y="0" width="${W}" height="${H}"/></clipPath>
       <path class="ln est" d="${d}" clip-path="url(#c-${el.id})"/><path class="ln" d="${d}" clip-path="url(#d-${el.id})"/>` : `<path class="ln" d="${d}"/>`}
+    ${targetSvg}
     ${s.slice(1).map(x => `<circle class="dot" r="4" cx="${X(+x.t)}" cy="${Y(x.p)}"/>`).join('')}
     <circle class="dot" r="4" cx="${X(T1)}" cy="${Y(s[s.length - 1].p)}"/>
     <line class="cross" y1="${P.t}" y2="${H - P.b}" x1="-9" x2="-9"/></svg>`;
@@ -616,18 +657,27 @@ function render() {
   syncRangeDom();
   const groups = R.group == null ? [] : [...new Set(S.rows.map(r => r[R.group]).filter(Boolean))]
     .sort((a, b) => seriesRank(b) - seriesRank(a));
+  const hitItems = S.items.filter(i => { const evT = evaluateTarget(i.v, S.targets[i.key]); return evT && evT.reached; });
   const watchChip = R.value != null
     ? `<button class="chip" type="button" data-w="1" aria-pressed="${S.watchOnly}">★ Đang theo dõi (${S.watch.size})</button>` : '';
-  const allChip = `<button class="chip" type="button" data-g="" aria-pressed="${!S.watchOnly && S.group === ''}">Tất cả</button>`;
-  $('chips').innerHTML = watchChip + allChip + groups.map(g =>
-    `<button class="chip" type="button" data-g="${esc(g)}" aria-pressed="${!S.watchOnly && g === S.group}">${esc(g)}</button>`).join('');
+  const hitChip = hitItems.length
+    ? `<button class="chip" type="button" data-hit="1" aria-pressed="${S.hitOnly}">🎯 Chạm mục tiêu (${hitItems.length})</button>` : '';
+  const allChip = `<button class="chip" type="button" data-g="" aria-pressed="${!S.watchOnly && !S.hitOnly && S.group === ''}">Tất cả</button>`;
+  $('chips').innerHTML = watchChip + hitChip + allChip + groups.map(g =>
+    `<button class="chip" type="button" data-g="${esc(g)}" aria-pressed="${!S.watchOnly && !S.hitOnly && g === S.group}">${esc(g)}</button>`).join('');
   const t0 = periodStart();
-  const items = withPeriod(S.items.filter(i => rowSet.has(i.r) && (!S.watchOnly || S.watch.has(i.key))), t0);
+  const items = withPeriod(S.items.filter(i => {
+    if (!rowSet.has(i.r)) return false;
+    if (S.watchOnly && !S.watch.has(i.key)) return false;
+    if (S.hitOnly) { const evT = evaluateTarget(i.v, S.targets[i.key]); if (!evT || !evT.reached) return false; }
+    return true;
+  }), t0);
   $('track-area').hidden = $('range').hidden = !S.items.length;
   $('countCharts').innerHTML = S.items.length ? '' : countCharts(rows);
   $('raw').open = !S.items.length;
   renderKpis(rows, items);
-  if (S.items.length) renderTracking(items, t0);
+  if (S.items.length) renderTracking(items, t0, hitItems);
+  if ($('radarBox')?.open) renderRadar();
   renderRaw(rows);
   seg($('range'));
   if (S.open) openDetail(S.open, true);
@@ -636,9 +686,10 @@ function renderKpis(rows, items) {
   const k = [];
   if (items.length) {
     const now = avg(items.map(i => i.v)), base = avg(items.map(i => i.base));
+    const avgP = safePct(now - base, base);
     const dn = items.filter(i => i.chg < 0), up = items.filter(i => i.chg > 0);
     const lo = items.reduce((a, b) => b.v < a.v ? b : a), hi = items.reduce((a, b) => b.v > a.v ? b : a);
-    k.push([`Giá trung bình (${items.length} mẫu)`, fmt(Math.round(now)), now !== base ? `${now < base ? '↓' : '↑'} ${pct((now - base) / base)} so với đầu kỳ` : 'không đổi trong kỳ'],
+    k.push([`Giá trung bình (${items.length} mẫu)`, fmt(Math.round(now)), now !== base && avgP !== null ? `${now < base ? '↓' : '↑'} ${pct(avgP)} so với đầu kỳ` : 'không đổi trong kỳ'],
       ['Giảm giá trong kỳ', `↓ ${dn.length} mẫu`, dn.length ? `trung bình ${pct(avg(dn.map(i => i.pc)))}` : periodName()],
       ['Tăng giá trong kỳ', `↑ ${up.length} mẫu`, up.length ? `trung bình ${pct(avg(up.map(i => i.pc)))}` : periodName()],
       ['Giữ nguyên giá', `${items.length - dn.length - up.length} mẫu`, periodName()],
@@ -648,7 +699,17 @@ function renderKpis(rows, items) {
   } else k.push(['Số dòng', fmt(rows.length), S.group || 'toàn bộ dữ liệu']);
   $('kpis').innerHTML = k.map(([t, b, s], n) => `<div class="kpi" style="--i:${n}"><span>${esc(t)}</span><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
 }
-function renderTracking(items, t0) {
+function renderTracking(items, t0, hitItems = []) {
+  // Cảnh báo chạm giá mục tiêu
+  $('alertCard').hidden = !hitItems.length;
+  if (hitItems.length) {
+    $('alertNote').textContent = `${hitItems.length} mẫu đang ≤ ngưỡng bạn đặt`;
+    $('alertList').innerHTML = hitItems.slice(0, 8).map(i => {
+      const evT = evaluateTarget(i.v, S.targets[i.key]);
+      return `<div class="mv" data-k="${esc(i.key)}"><span class="ml">${esc(i.label)}<div class="pgrp">Mục tiêu: ${fmt(evT.target)}${evT.diff < 0 ? ' · rẻ hơn ' + fmtC(-evT.diff) : ' · đúng ngưỡng'}</div></span>
+        <span class="n"><b>${fmt(i.v)}</b></span><span class="chg down">🎯 Đạt mục tiêu</span></div>`;
+    }).join('');
+  }
   // Biến động gần đây (tab "Biến động")
   $('feedCard').hidden = !S.log;
   if (S.log) {
@@ -656,7 +717,7 @@ function renderTracking(items, t0) {
     const nToday = feed.filter(e => +e.t === +today).length;
     $('feedNote').textContent = `${feed.length} lần đổi giá đã ghi${nToday ? ` · ${nToday} hôm nay` : ''} · tab “${LOG_TAB}”`;
     $('feed').innerHTML = feed.slice(0, 8).map(e => {
-      const h = hostOf(e.src), src = h ? `<a href="${esc(e.src)}" target="_blank" rel="noopener">${esc(h)}</a>` : esc(e.src);
+      const u = safeHttpUrl(e.src), src = u ? `<a href="${esc(u.href)}" target="_blank" rel="noopener noreferrer">${esc(u.host)}</a>` : esc(e.src);
       return `<div class="mv" data-k="${esc(e.i.key)}"><span class="ml">${esc(e.i.label)}<div class="pgrp">${fmtD(e.t)} · ${ago(e.t)}${src ? ' · ' + src : ''}</div></span>
         <span class="n">${e.prev != null ? `<s>${fmtC(e.prev)}</s> ` : ''}<b>${fmt(e.p)}</b></span>${e.prev != null ? chg(e.p - e.prev, e.prev) : '<span></span>'}</div>`;
     }).join('') || '<div class="sub">Chưa có lần đổi giá nào khớp bộ lọc</div>';
@@ -674,13 +735,73 @@ function renderTracking(items, t0) {
   const key = { label: i => i.label, v: i => i.v, chg: i => i.pc, lastT: i => +(i.lastT || 0), pos: i => i.hi === i.lo ? .5 : (i.v - i.lo) / (i.hi - i.lo) }[S.sortK];
   const list = key ? [...items].sort((a, b) => { const x = key(a), y = key(b); return S.sortDir * (typeof x === 'string' ? x.localeCompare(y, 'vi') : x - y); }) : items;
   const cutoff = +today - NEW_DAYS * DAY;
-  $('tBody').innerHTML = list.map(i => `<tr data-k="${esc(i.key)}">
+  $('tBody').innerHTML = list.map(i => {
+    const evT = evaluateTarget(i.v, S.targets[i.key]);
+    const tBadge = evT ? `<span class="tbadge${evT.reached ? ' hit' : ''}">🎯 ${evT.reached ? 'Đạt ' : ''}${fmtC(evT.target)}</span>` : '';
+    return `<tr data-k="${esc(i.key)}">
     <td><button type="button" class="star" data-star="${esc(i.key)}" aria-pressed="${S.watch.has(i.key)}" aria-label="Theo dõi">${S.watch.has(i.key) ? '★' : '☆'}</button></td>
-    <td class="pcell"><div class="pname">${esc(i.label)}${i.lastT && +i.lastT >= cutoff && i.changes ? '<span class="new">Mới đổi giá</span>' : ''}</div><div class="pgrp">${esc(i.group)}</div></td>
+    <td class="pcell"><div class="pname">${esc(i.label)}${i.lastT && +i.lastT >= cutoff && i.changes ? '<span class="new">Mới đổi giá</span>' : ''}${tBadge}</div><div class="pgrp">${esc(i.group)}</div></td>
     <td class="n"><b>${fmt(i.v)}</b><div class="show-m">${chg(i.chg, i.base)}${spark(i, t0)}</div></td><td class="n hide-m">${chg(i.chg, i.base)}</td>
     <td class="hide-m">${spark(i, t0)}</td><td class="hide-m">${rng(i)}</td>
-    <td class="hide-m">${i.lastT ? fmtD(i.lastT) : '—'}<div class="pgrp">${i.lastT ? ago(i.lastT) : ''}</div></td></tr>`).join('')
-    || `<tr><td colspan="7" class="sub">${S.watchOnly ? 'Chưa theo dõi mẫu nào — bấm ☆ ở bảng để thêm' : 'Không có mẫu phù hợp'}</td></tr>`;
+    <td class="hide-m">${i.lastT ? fmtD(i.lastT) : '—'}<div class="pgrp">${i.lastT ? ago(i.lastT) : ''}</div></td></tr>`;
+  }).join('')
+    || `<tr><td colspan="7" class="sub">${S.hitOnly ? 'Chưa có mẫu nào chạm giá mục tiêu' : S.watchOnly ? 'Chưa theo dõi mẫu nào — bấm ☆ ở bảng để thêm' : 'Không có mẫu phù hợp'}</td></tr>`;
+}
+function renderRadar() {
+  const el = $('radarBody'); if (!el || !S.items.length) return;
+  loadHK();
+  const sorted = [...S.items].sort((a, b) => a.v - b.v);
+  let src = sorted.find(x => x.key === S.radarSrc);
+  if (!src) {
+    src = sorted.find(x => modelMetaOf(x).is15Pm && capStr(x.label) === '256GB')
+      || sorted.find(x => modelMetaOf(x).is15Pm)
+      || sorted[Math.floor(sorted.length / 2)] || sorted[0];
+    S.radarSrc = src.key;
+  }
+  const srcMeta = modelMetaOf(src), srcCap = capStr(src.label);
+  const srcColors = src.tiers?.[0]?.colors || [];
+  const hkColor = srcColors.includes(S.hk.color) ? S.hk.color : (srcColors.includes('Xám') ? 'Xám' : srcColors[0] || '');
+  const hkAuto = hkColor
+    ? hkLookup(S.hkData?.items, srcMeta.label, srcCap, hkColor, S.hk.pin)
+    : (hkLookup(S.hkData?.items, srcMeta.label, srcCap, 'Xám', S.hk.pin)
+      || hkLookup(S.hkData?.items, srcMeta.label, srcCap, 'Đen', S.hk.pin)
+      || hkLookup(S.hkData?.items, srcMeta.label, srcCap, 'Trắng', S.hk.pin));
+  const hkColorLabel = hkAuto?.color || hkColor || 'mặc định';
+  const feeObj = TAM300_FEES.find(f => f[0] === S.cmp15Fee) || TAM300_FEES[0];
+  const [, feeLbl, feeMin, feeMax] = feeObj;
+  const hkObj = HK_TYPES.find(t => t[0] === S.hk.type) || HK_TYPES[0];
+  const O_HK = hkAuto?.price || null;
+  const rows = buildUpgradeLeaderboard({
+    srcKey: src.key, srcV: src.v, O_HK, feeMin, feeMax, D_T: S.hk.dT,
+    type: S.hk.type, pin: S.hk.pin, baoTri: S.hk.pinCase, Dhinh: S.hk.dHinh,
+    candidates: S.items, compareUpgradeFn: compareUpgrade, calcPA1Fn: calcPA1,
+  });
+  const rng2 = (a, b) => a === b ? fmtC(a) : `${fmtC(a)}–${fmtC(b)}`;
+  const hkStatus = S.hkData === false ? 'Đang tải giá Hoàng Kiên…'
+    : O_HK ? `Giá web HK (${esc(hkColorLabel)} · pin ${S.hk.pin}%): <b>${fmt(O_HK)}</b> · ${esc(hkObj[1])}`
+    : 'Chưa khớp giá Hoàng Kiên cho máy này — đang xếp theo PA1 (TAM300).';
+  const opts = [...S.items].sort((a, b) => modelMetaOf(b).rank - modelMetaOf(a).rank || a.v - b.v)
+    .map(x => `<option value="${esc(x.key)}"${x.key === src.key ? ' selected' : ''}>${esc(x.label)} (${fmtC(x.v)})</option>`).join('');
+  el.innerHTML = `<div class="radar-controls">
+      <label class="sel">Máy đang dùng (giá TAM300)<select id="radarSrc">${opts}</select></label>
+      <div class="sub">${esc(feeLbl)} · ${hkStatus}</div>
+    </div>
+    ${rows.length ? `<div class="radar-wrap"><table class="radar-tbl"><thead><tr>
+      <th>Lên đời máy</th><th class="n">Giá mới</th><th class="n">Bù PA1</th><th class="n hide-m">Bù PA2 (HK)</th><th>Nên chọn</th>
+    </tr></thead><tbody>${rows.slice(0, 12).map(r => {
+      const tag = r.bu2 === null ? '<span class="radar-best hoa">PA1</span>'
+        : r.verdict === 'pa2' ? '<span class="radar-best">PA2 lợi hơn</span>'
+        : r.verdict === 'pa1' ? '<span class="radar-best pa1">PA1 lợi hơn</span>'
+        : '<span class="radar-best hoa">Gần hòa</span>';
+      return `<tr data-radar-open="${esc(r.key)}" data-radar-model="${esc(srcMeta.id)}" data-radar-skey="${esc(src.tiers?.[0]?.key || src.key)}">
+        <td class="pcell"><b>${esc(r.label)}</b><div class="pgrp">${esc(r.group)}</div></td>
+        <td class="n">${fmtC(r.N)}</td>
+        <td class="n">${rng2(r.pa1Bu[0], r.pa1Bu[1])}</td>
+        <td class="n hide-m">${r.bu2 !== null ? fmtC(r.bu2) : '—'}</td>
+        <td>${tag}</td>
+      </tr>`;
+    }).join('')}</tbody></table></div>${rows.length > 12 ? `<div class="more">Hiển thị 12/${rows.length} mẫu có tiền bù thấp nhất. Bấm vào dòng để mở máy tính chi tiết.</div>` : '<div class="more">Bấm vào dòng bất kỳ để mở bảng tính chi tiết PA1 vs PA2.</div>'}`
+    : '<div class="sub">Chưa có mẫu nào giá cao hơn máy đang chọn.</div>'}`;
 }
 function countCharts(rows) { // sheet không có cột số: đếm theo từng cột phân loại
   return S.cols.filter(c => c.type === 'text' && c.distinct > 1 && c.distinct <= 30 && c.distinct < S.rows.length).slice(0, 4).map(c => {
@@ -748,6 +869,155 @@ function compareUpgrade({ N, O_T, feeMin, feeMax, D_T = 0, O_HK, type, pin, baoT
   return { pa1, hk, bu2, chenh, breakEven, verdict };
 }
 /* </upgrade-calc> */
+/* <price-tools> hàm thuần xử lý cảnh báo mục tiêu, lịch sử giá, URL an toàn & radar lên đời — tests/test_price_tools.js chạy khối này bằng node */
+function safeHttpUrl(s) {
+  const raw = String(s ?? '').trim();
+  if (!raw) return null;
+  try {
+    const u = new URL(raw);
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
+    return { href: u.href, host: u.hostname.replace(/^www\./, '') };
+  } catch { return null; }
+}
+function safePct(delta, base) {
+  if (!Number.isFinite(delta) || !Number.isFinite(base) || base === 0) return null;
+  return delta / base;
+}
+function sanitizeTargets(raw) {
+  const out = Object.create(null);
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  for (const k of Object.keys(raw)) {
+    if (!k || k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+    const n = Number(raw[k]);
+    if (Number.isFinite(n) && n > 0 && n <= 1e12) out[k] = Math.round(n);
+  }
+  return out;
+}
+function evaluateTarget(currentPrice, targetPrice) {
+  if (!Number.isFinite(currentPrice) || currentPrice < 0 || !Number.isFinite(targetPrice) || targetPrice <= 0) return null;
+  const diff = currentPrice - targetPrice;
+  return { target: targetPrice, diff, pct: diff / targetPrice, reached: currentPrice <= targetPrice };
+}
+function targetPresets(item) {
+  const v = Number(item?.v), lo = Number(item?.lo);
+  if (!Number.isFinite(v) || v <= 0) return [];
+  const raw = [];
+  if (Number.isFinite(lo) && lo > 0 && lo < v) raw.push({ label: 'Đáy lịch sử', price: Math.round(lo) });
+  if (v > 500000) raw.push({ label: '−500k', price: Math.round(v - 500000) });
+  if (v > 1000000) raw.push({ label: '−1 tr', price: Math.round(v - 1000000) });
+  const step = v >= 2000000 ? 100000 : 10000;
+  const p5 = Math.floor((v * 0.95) / step) * step;
+  if (p5 > 0 && p5 < v) raw.push({ label: '−5%', price: p5 });
+  const seen = new Set();
+  return raw.filter(x => x.price > 0 && x.price < v && !seen.has(x.price) && seen.add(x.price));
+}
+function parseLocalIsoDate(s) {
+  const m = String(s ?? '').trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return null;
+  const y = +m[1], mo = +m[2], day = +m[3];
+  const d = new Date(y, mo - 1, day);
+  return (d.getFullYear() === y && d.getMonth() === mo - 1 && d.getDate() === day) ? d : null;
+}
+function mergePricePoints(basePts, historyEntries) {
+  const dayKey = t => t ? `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}` : '';
+  const byDay = new Map();
+  if (Array.isArray(historyEntries)) {
+    for (const entry of historyEntries) {
+      if (!Array.isArray(entry) || entry.length < 2) continue;
+      const [ds, rawP] = entry, p = Number(rawP);
+      if (!Number.isFinite(p) || p < 0) continue;
+      const t = ds === '' || ds == null ? null : parseLocalIsoDate(ds);
+      if (ds !== '' && ds != null && !t) continue;
+      byDay.set(dayKey(t), { t, p });
+    }
+  }
+  if (Array.isArray(basePts)) {
+    for (const pt of basePts) {
+      if (!pt || !Number.isFinite(pt.p)) continue;
+      const t = pt.t instanceof Date && !isNaN(+pt.t) ? pt.t : null;
+      byDay.set(dayKey(t), { t, p: pt.p });
+    }
+  }
+  const sorted = [...byDay.values()].sort((a, b) => (a.t ? +a.t : -Infinity) - (b.t ? +b.t : -Infinity));
+  return sorted.filter((x, i) => i === 0 || x.p !== sorted[i - 1].p);
+}
+function computeChartDomain(prices, targetPrice) {
+  const ps = Array.isArray(prices) ? prices.filter(Number.isFinite) : [];
+  if (!ps.length) return { lo: 0, hi: 1, pad: 0.1, rawLo: 0, rawHi: 1, targetYMode: 'none' };
+  const rawLo = Math.min(...ps), rawHi = Math.max(...ps);
+  let baseLo = rawLo, baseHi = rawHi;
+  if (baseLo === baseHi) {
+    const d = Math.abs(baseLo) * 0.05 || 1;
+    baseLo -= d; baseHi += d;
+  }
+  let targetYMode = 'none';
+  if (Number.isFinite(targetPrice) && targetPrice > 0) {
+    const minReasonable = baseLo * 0.5, maxReasonable = baseHi * 1.5;
+    if (targetPrice >= minReasonable && targetPrice <= maxReasonable) {
+      baseLo = Math.min(baseLo, targetPrice);
+      baseHi = Math.max(baseHi, targetPrice);
+      targetYMode = 'in';
+    } else {
+      targetYMode = targetPrice < minReasonable ? 'below' : 'above';
+    }
+  }
+  const pad = (baseHi - baseLo) * 0.12;
+  return { lo: baseLo - pad, hi: baseHi + pad, pad, rawLo, rawHi, targetYMode };
+}
+function sanitizeUpgradePrefs(raw) {
+  const o = raw && typeof raw === 'object' ? raw : {};
+  const type = ['bh', 'het', 'ngoai'].includes(o.type) ? o.type : 'bh';
+  const pinRaw = Number(o.pin);
+  const pin = Number.isFinite(pinRaw) ? Math.min(100, Math.max(0, Math.round(pinRaw))) : 90;
+  const pinCase = ['', 'ok', 'mid', 'bt'].includes(o.pinCase) ? o.pinCase : '';
+  const dHinhRaw = Number(o.dHinh), dTRaw = Number(o.dT);
+  const dHinh = Number.isFinite(dHinhRaw) && dHinhRaw >= 0 ? Math.round(dHinhRaw) : 0;
+  const dT = Number.isFinite(dTRaw) && dTRaw >= 0 ? Math.round(dTRaw) : 0;
+  const fee = ['ext', 'bh', '6m'].includes(o.fee) ? o.fee : 'ext';
+  const upMode = ['pa1', 'pa2', 'cmp'].includes(o.upMode) ? o.upMode : 'pa1';
+  return { type, pin, pinCase, dHinh, dT, fee, upMode };
+}
+function buildUpgradeLeaderboard({ srcKey, srcV, O_HK, feeMin, feeMax, D_T = 0, type = 'bh', pin = 90, baoTri = '', Dhinh = 0, candidates = [], compareUpgradeFn, calcPA1Fn }) {
+  if (!Number.isFinite(srcV) || srcV <= 0 || !Array.isArray(candidates)) return [];
+  const hasHK = Number.isFinite(O_HK) && O_HK > 0 && typeof compareUpgradeFn === 'function';
+  const out = [];
+  for (const c of candidates) {
+    if (!c || c.key === srcKey || !Number.isFinite(c.v) || c.v <= srcV) continue;
+    if (hasHK) {
+      const r = compareUpgradeFn({ N: c.v, O_T: srcV, feeMin, feeMax, D_T, O_HK, type, pin, baoTri, Dhinh });
+      const bestBu = r.verdict === 'pa2' ? [r.bu2, r.bu2] : r.pa1.bu;
+      out.push({ key: c.key, label: c.label, group: c.group || '', N: c.v, pa1Bu: r.pa1.bu, bu2: r.bu2, bestBu, bestMode: r.verdict, verdict: r.verdict, chenh: r.chenh });
+    } else if (typeof calcPA1Fn === 'function') {
+      const pa1 = calcPA1Fn(c.v, srcV, feeMin, feeMax, D_T);
+      out.push({ key: c.key, label: c.label, group: c.group || '', N: c.v, pa1Bu: pa1.bu, bu2: null, bestBu: pa1.bu, bestMode: 'pa1', verdict: 'pa1', chenh: null });
+    }
+  }
+  out.sort((a, b) => a.bestBu[0] - b.bestBu[0] || a.N - b.N);
+  return out;
+}
+/* </price-tools> */
+function loadUpgradePrefs() {
+  try {
+    const p = sanitizeUpgradePrefs(JSON.parse(localStorage.getItem('upgradePrefs:v1') || '{}'));
+    S.hk.type = p.type; S.hk.pin = p.pin; S.hk.pinCase = p.pinCase; S.hk.dHinh = p.dHinh; S.hk.dT = p.dT;
+    S.cmp15Fee = p.fee; S.upMode = p.upMode;
+  } catch { }
+}
+function saveUpgradePrefs() {
+  try {
+    localStorage.setItem('upgradePrefs:v1', JSON.stringify(sanitizeUpgradePrefs({
+      type: S.hk.type, pin: S.hk.pin, pinCase: S.hk.pinCase, dHinh: S.hk.dHinh, dT: S.hk.dT,
+      fee: S.cmp15Fee, upMode: S.upMode,
+    })));
+  } catch { }
+}
+function saveTargets() {
+  try { localStorage.setItem(`targets:${S.id}:${S.gid}`, JSON.stringify(S.targets)); } catch { }
+}
+function saveWatch() {
+  try { localStorage.setItem(`watch:${S.id}:${S.gid}`, JSON.stringify([...S.watch])); } catch { }
+}
+loadUpgradePrefs();
 let tamInflight = null;
 async function fetchTamLive(force) {
   const L = S.tamLive;
@@ -1007,11 +1277,28 @@ function openDetail(key, refresh, keepCmp) {
   const sheetHint = i.sheetV != null && i.sheetV !== i.v ? ` <span class="sub">· Sheet cũ ${fmt(i.sheetV)}</span>` : '';
   const tierHint = i.tiers?.length > 1 ? ` <span class="sub">· từ ${fmtC(i.v)} (${i.tiers.length} mức giá theo màu)</span>` : '';
   const cmpBtnLabel = cmp.dstMeta.is15Pm ? '⇄ So sánh với máy khác' : '⇄ So với 15 Pro Max';
+  const curTarget = S.targets[i.key] || null;
+  const evT = evaluateTarget(i.v, curTarget);
+  const presets = targetPresets(i);
+  const targetMsg = evT
+    ? (evT.reached
+      ? `<span class="verdict down">🎯 Đã chạm mục tiêu ${fmt(evT.target)} (${evT.diff < 0 ? 'rẻ hơn ' + fmtC(-evT.diff) : 'đúng ngưỡng'})</span>`
+      : `<span class="sub">Còn cao hơn mục tiêu ${fmt(evT.target)}: <b>+${fmtC(evT.diff)}</b> (${pct(evT.pct)})</span>`)
+    : '<span class="sub">Đặt ngưỡng giá mong muốn để báo nổi bật khi giá chạm hoặc thấp hơn.</span>';
   $('dlgBody').innerHTML = `<div class="dlg-h"><div><div class="pgrp">${esc(i.group)}</div><h2>${esc(i.label)}</h2></div>
-      <button type="button" class="btn icon" id="dlgClose" aria-label="Đóng">✕</button></div>
+      <div class="dlg-acts"><button type="button" class="btn icon" id="dlgShare" aria-label="Sao chép liên kết sản phẩm" title="Sao chép liên kết">🔗</button><button type="button" class="btn icon" id="dlgClose" aria-label="Đóng">✕</button></div></div>
     <div class="big-row"><div class="big">${fmt(dstV)}</div>${src ? `<button type="button" class="btn cmp15-btn${S.cmp15Open ? ' tint' : ''}" id="cmp15Btn" aria-expanded="${S.cmp15Open}">${cmpBtnLabel}</button>` : ''}</div>
     <div class="row">${chg(i.chg, i.base)} <span class="verdict ${verdict[0]}">${verdict[1]}</span>${tierHint}${sheetHint}</div>
     ${cmpHtml}
+    <section class="card target-box"><h3>🎯 Canh giá mục tiêu</h3>
+      <div>${targetMsg}</div>
+      <div class="target-row">
+        <input type="text" inputmode="numeric" id="targetPrice" value="${curTarget ? esc(fmt(curTarget)) : ''}" placeholder="Nhập giá mục tiêu (vd: 17.500.000)" aria-label="Giá mục tiêu" autocomplete="off">
+        <button type="button" class="btn tint cmp15-btn" id="targetSave">Lưu mục tiêu</button>
+        ${curTarget ? '<button type="button" class="btn cmp15-btn" id="targetClear">Xoá</button>' : ''}
+      </div>
+      ${presets.length ? `<div class="cmp15-opts">${presets.map(p => `<button type="button" class="cmp15-pill" data-tpreset="${p.price}">${esc(p.label)} (${fmtC(p.price)})</button>`).join('')}</div>` : ''}
+    </section>
     <div class="stats"><div><span>Thấp nhất</span><b>${fmt(i.lo)}</b></div><div><span>Cao nhất</span><b>${fmt(i.hi)}</b></div>
       <div><span>Trung bình</span><b>${fmt(Math.round(i.mean))}</b></div><div><span>Số lần đổi giá</span><b>${i.changes}</b></div>
       <div><span>Đổi giá lần cuối</span><b>${i.lastT && i.changes ? fmtD(i.lastT) : '—'}</b></div></div>
@@ -1026,7 +1313,7 @@ function openDetail(key, refresh, keepCmp) {
       .map(x => ({ label: x.label, v: x.v, text: fmt(x.v), me: x === i })), 'v'))}</section>` : ''}`;
   if (!refresh || !$('dlg').open) $('dlg').showModal();
   const est = i.est ? (i.pts.find(x => x.t)?.t || today) : null;
-  drawLine($('dlgChart'), series(i.pts, t0), t0, { label: 'Lịch sử giá ' + i.label, estUntil: est && est > t0 ? est : null });
+  drawLine($('dlgChart'), series(i.pts, t0), t0, { label: 'Lịch sử giá ' + i.label, estUntil: est && est > t0 ? est : null, target: curTarget });
   seg($('dlgRange')); seg($('upSeg'));
 }
 let quietCmp = false; // vẽ lại khi đang gõ ô nhập: bỏ hiệu ứng thả thẻ
@@ -1036,7 +1323,10 @@ function loadHK() {
   S.hkData = false;
   fetch(`data/hoangkien.json?_=${Date.now()}`).then(r => r.ok ? r.json() : Promise.reject())
     .then(j => { S.hkData = j; }, () => { S.hkData = { items: [] }; })
-    .finally(() => { if (S.open && $('dlg').open && S.cmp15Open && S.upMode !== 'pa1') openDetail(S.open, true); });
+    .finally(() => {
+      if (S.open && $('dlg').open && S.cmp15Open && S.upMode !== 'pa1') openDetail(S.open, true);
+      if ($('radarBox')?.open) renderRadar();
+    });
 }
 const HK_INPUTS = { hkPin: 'pin', hkDH: 'dHinh', hkDT: 'dT', hkPrice: 'price' };
 document.addEventListener('input', e => {
@@ -1044,8 +1334,9 @@ document.addEventListener('input', e => {
   const el = e.target, digits = el.value.replace(/\D/g, ''), pos = el.selectionStart;
   S.hk[k] = k === 'price' ? digits : +digits || 0;
   if (k === 'pin') S.hk.pinCase = ''; // gõ % pin thì trường hợp pin suy lại theo số
+  saveUpgradePrefs();
   quietCmp = true; openDetail(S.open, true); quietCmp = false;
-  const again = $(el.id); again.focus(); try { again.setSelectionRange(pos, pos); } catch { }
+  const again = $(el.id); if (again) { again.focus(); try { again.setSelectionRange(pos, pos); } catch { } }
 });
 
 /* ---------- tải dữ liệu ---------- */
@@ -1053,12 +1344,12 @@ document.addEventListener('input', e => {
 async function fetchSheet(ref, live) {
   if (!live) try {
     const res = await fetch(`data/${ref.id}_${ref.gid}.json?_=${Date.now()}`);
-    if (res.ok) { const j = await res.json(); return { text: j.csv, log: j.log, time: new Date(j.time), auto: true }; }
+    if (res.ok) { const j = await res.json(); return { text: j.csv, log: j.log, history: j.history || null, time: new Date(j.time), auto: true }; }
   } catch { }
   const get = u => fetch(u + '&_=' + Date.now()).then(async r => { const t = await r.text(); if (!r.ok || /^\s*</.test(t)) throw 0; return t; });
   const [text, log] = await Promise.all([get(ref.csv), ref.pub ? null
     : get(`https://docs.google.com/spreadsheets/d/${ref.id}/gviz/tq?tqx=out:csv&headers=1&sheet=${encodeURIComponent(LOG_TAB)}`).catch(() => null)]);
-  return { text, log, time: new Date(), auto: false };
+  return { text, log, history: null, time: new Date(), auto: false };
 }
 const fmtTime = d => `${d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })} ngày ${fmtD(d)}`;
 async function load(link, live) {
@@ -1068,14 +1359,15 @@ async function load(link, live) {
   $('refresh').disabled = true; $('refresh').textContent = 'Đang cập nhật…';
   if (ref.id === DEFAULT_ID) fetchTamLive(live);
   try {
-    const { text, log, time, auto } = await fetchSheet(ref, live);
+    const { text, log, history, time, auto } = await fetchSheet(ref, live);
     const all = parseCSV(text);
     if (!all.length) throw 1;
     const same = live && S.link === link;
-    S.headers = all[0]; S.rows = all.slice(1); S.link = link; S.id = ref.id; S.gid = ref.gid;
+    S.headers = all[0]; S.rows = all.slice(1); S.link = link; S.id = ref.id; S.gid = ref.gid; S.history = history;
     if (!same) {
-      S.group = ''; S.q = ''; $('q').value = ''; S.watchOnly = false; S.rawJ = null; S.open = null;
+      S.group = ''; S.q = ''; $('q').value = ''; S.watchOnly = false; S.hitOnly = false; S.rawJ = null; S.open = null;
       try { S.watch = new Set(JSON.parse(localStorage.getItem(`watch:${ref.id}:${ref.gid}`) || '[]')); } catch { S.watch = new Set(); }
+      try { S.targets = sanitizeTargets(JSON.parse(localStorage.getItem(`targets:${ref.id}:${ref.gid}`) || '{}')); } catch { S.targets = Object.create(null); }
       analyze();
       $('report').classList.add('intro'); setTimeout(() => $('report').classList.remove('intro'), 1600);
     }
@@ -1087,6 +1379,10 @@ async function load(link, live) {
       ? 'Sheet này được quét giá tự động lúc 10:00 sáng mỗi ngày. Bấm “Cập nhật ngay” để lấy giá mới nhất bất cứ lúc nào.'
       : 'Sheet này chưa nằm trong danh sách quét tự động (file sheets.txt trong repo) — giá được lấy trực tiếp mỗi lần mở trang.';
     render();
+    if (initialItem) {
+      const k = initialItem; initialItem = '';
+      if (S.items.some(x => x.key === k)) openDetail(k);
+    }
   } catch (e) {
     if (!live) $('report').hidden = true;
     showErr(e === 1 ? 'Sheet trống.' : 'Không đọc được sheet. Mở sheet → Chia sẻ → “Bất kỳ ai có đường liên kết” → Người xem, rồi thử lại.');
@@ -1113,6 +1409,13 @@ $('q').addEventListener('input', e => {
   if (!S.q) render(); else qTm = setTimeout(render, 80);
 });
 $('raw').addEventListener('toggle', () => { if ($('raw').open && $('raw').dataset.dirty) renderRaw(filtered()); });
+$('radarBox').addEventListener('toggle', () => { if ($('radarBox').open) renderRadar(); });
+document.addEventListener('change', e => {
+  if (e.target.id === 'radarSrc') { S.radarSrc = e.target.value; renderRadar(); }
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.id === 'targetPrice' && S.open) { e.preventDefault(); $('targetSave')?.click(); }
+});
 for (const r of ['value', 'cmp', 'group', 'date']) $('r-' + r).addEventListener('change', e => {
   S.role[r] = e.target.value === '' ? null : +e.target.value;
   if (r === 'group') S.group = '';
@@ -1125,12 +1428,13 @@ document.addEventListener('click', e => {
   const st = t.closest('[data-star]');
   if (st) {
     const k = st.dataset.star; S.watch.has(k) ? S.watch.delete(k) : S.watch.add(k);
-    try { localStorage.setItem(`watch:${S.id}:${S.gid}`, JSON.stringify([...S.watch])); } catch { }
-    render(); return;
+    saveWatch(); render(); return;
   }
   const ch = t.closest('.chip');
   if (ch) {
-    if (ch.dataset.w) { S.watchOnly = !S.watchOnly; if (S.watchOnly) S.group = ''; } else { S.watchOnly = false; S.group = ch.dataset.g; }
+    if (ch.dataset.hit) { S.hitOnly = !S.hitOnly; if (S.hitOnly) { S.watchOnly = false; S.group = ''; } }
+    else if (ch.dataset.w) { S.watchOnly = !S.watchOnly; if (S.watchOnly) { S.hitOnly = false; S.group = ''; } }
+    else { S.watchOnly = false; S.hitOnly = false; S.group = ch.dataset.g; }
     render();
     const sel = $('chips')?.querySelector('.chip[aria-pressed=true]');
     sel?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
@@ -1138,7 +1442,42 @@ document.addEventListener('click', e => {
   }
   const th = t.closest('#tHead th'); if (th) { const k = th.dataset.k; if (k === 'star' || k === 'spark') return; S.sortDir = S.sortK === k ? -S.sortDir : 1; S.sortK = k; render(); return; }
   const rh = t.closest('#rHead th'); if (rh) { const j = +rh.dataset.j; S.rawDir = S.rawJ === j ? -S.rawDir : 1; S.rawJ = j; render(); return; }
+  const rRow = t.closest('[data-radar-open]');
+  if (rRow) {
+    S.cmp15Open = true; S.cmpModel = rRow.dataset.radarModel || ''; S.cmp15Key = rRow.dataset.radarSkey || '';
+    S.cmpDstKey = ''; S.cmpPickOpen = false;
+    openDetail(rRow.dataset.radarOpen, false, true); return;
+  }
   const row = t.closest('#tBody tr[data-k], .mv[data-k]'); if (row) { openDetail(row.dataset.k); return; }
+  if (t.closest('#dlgShare') && S.open) {
+    const u = new URL(location.href);
+    if (S.link && S.link !== DEFAULT_LINK) u.searchParams.set('sheet', S.link); else u.searchParams.delete('sheet');
+    u.searchParams.set('item', S.open);
+    const btn = $('dlgShare');
+    const done = () => { if (btn) { btn.textContent = '✓'; setTimeout(() => { if (btn.isConnected) btn.textContent = '🔗'; }, 1500); } };
+    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(u.href).then(done, () => { history.replaceState(null, '', u); done(); });
+    else { history.replaceState(null, '', u); done(); }
+    return;
+  }
+  const tpBtn = t.closest('[data-tpreset]');
+  if (tpBtn && S.open) {
+    const val = Math.round(+tpBtn.dataset.tpreset);
+    if (Number.isFinite(val) && val > 0 && val <= 1e12) {
+      S.targets[S.open] = val; S.watch.add(S.open); saveTargets(); saveWatch(); render();
+    }
+    return;
+  }
+  if (t.closest('#targetSave') && S.open) {
+    const raw = ($('targetPrice')?.value || '').replace(/\D/g, '');
+    const val = +raw;
+    if (Number.isFinite(val) && val > 0 && val <= 1e12) {
+      S.targets[S.open] = Math.round(val); S.watch.add(S.open); saveTargets(); saveWatch(); render();
+    }
+    return;
+  }
+  if (t.closest('#targetClear') && S.open) {
+    delete S.targets[S.open]; saveTargets(); render(); return;
+  }
   if (t.closest('#cmp15Btn') && S.open) {
     S.cmp15Open = !S.cmp15Open;
     if (S.cmp15Open && !S.cmpModel && modelMetaOf(S.items.find(x => x.key === S.open) || { label: '' }).is15Pm) S.cmpPickOpen = true;
@@ -1149,10 +1488,10 @@ document.addEventListener('click', e => {
   const cmBtn = t.closest('[data-cmodel]'); if (cmBtn && S.open) { S.cmpModel = cmBtn.dataset.cmodel; S.cmp15Key = ''; S.cmpPickOpen = false; openDetail(S.open, true); return; }
   const pm15Btn = t.closest('[data-pm15]'); if (pm15Btn && S.open) { S.cmp15Key = pm15Btn.dataset.pm15; openDetail(S.open, true); return; }
   const dstBtn = t.closest('[data-dst]'); if (dstBtn && S.open) { S.cmpDstKey = dstBtn.dataset.dst; openDetail(S.open, true); return; }
-  const feeBtn = t.closest('[data-fee]'); if (feeBtn && S.open) { S.cmp15Fee = feeBtn.dataset.fee; openDetail(S.open, true); return; }
-  const upBtn = t.closest('[data-up]'); if (upBtn && S.open) { S.upMode = upBtn.dataset.up; quietCmp = true; openDetail(S.open, true); quietCmp = false; return; }
-  const hktBtn = t.closest('[data-hkt]'); if (hktBtn && S.open) { S.hk.type = hktBtn.dataset.hkt; quietCmp = true; openDetail(S.open, true); quietCmp = false; return; }
-  const hkpBtn = t.closest('[data-hkpin]'); if (hkpBtn && S.open) { S.hk.pinCase = hkpBtn.dataset.hkpin; quietCmp = true; openDetail(S.open, true); quietCmp = false; return; }
+  const feeBtn = t.closest('[data-fee]'); if (feeBtn && S.open) { S.cmp15Fee = feeBtn.dataset.fee; saveUpgradePrefs(); openDetail(S.open, true); if ($('radarBox')?.open) renderRadar(); return; }
+  const upBtn = t.closest('[data-up]'); if (upBtn && S.open) { S.upMode = upBtn.dataset.up; saveUpgradePrefs(); quietCmp = true; openDetail(S.open, true); quietCmp = false; return; }
+  const hktBtn = t.closest('[data-hkt]'); if (hktBtn && S.open) { S.hk.type = hktBtn.dataset.hkt; saveUpgradePrefs(); quietCmp = true; openDetail(S.open, true); quietCmp = false; if ($('radarBox')?.open) renderRadar(); return; }
+  const hkpBtn = t.closest('[data-hkpin]'); if (hkpBtn && S.open) { S.hk.pinCase = hkpBtn.dataset.hkpin; saveUpgradePrefs(); quietCmp = true; openDetail(S.open, true); quietCmp = false; if ($('radarBox')?.open) renderRadar(); return; }
   const hkcBtn = t.closest('[data-hkc]'); if (t.closest('[data-hkreset]') && S.open) { S.hk.price = ''; quietCmp = true; openDetail(S.open, true); quietCmp = false; return; }
   if (hkcBtn && S.open) { S.hk.color = hkcBtn.dataset.hkc; S.hk.price = ''; quietCmp = true; openDetail(S.open, true); quietCmp = false; return; }
   const swBtn = t.closest('[data-swap]'); if (swBtn && S.open) { S.cmpModel = swBtn.dataset.smodel || ''; S.cmp15Key = ''; S.cmpDstKey = ''; S.cmpPickOpen = false; openDetail(swBtn.dataset.swap, true, true); return; }
