@@ -658,6 +658,7 @@ function render() {
   const groups = R.group == null ? [] : [...new Set(S.rows.map(r => r[R.group]).filter(Boolean))]
     .sort((a, b) => seriesRank(b) - seriesRank(a));
   const hitItems = S.items.filter(i => { const evT = evaluateTarget(i.v, S.targets[i.key]); return evT && evT.reached; });
+  if (S.hitOnly && !hitItems.length) S.hitOnly = false;
   const watchChip = R.value != null
     ? `<button class="chip" type="button" data-w="1" aria-pressed="${S.watchOnly}">★ Đang theo dõi (${S.watch.size})</button>` : '';
   const hitChip = hitItems.length
@@ -893,6 +894,24 @@ function sanitizeTargets(raw) {
   }
   return out;
 }
+function parseTargetInput(raw) {
+  const s = String(raw ?? '').trim();
+  if (!s) return null;
+  let m = s.match(/^(\d+(?:[.,]\d+)?)\s*(?:tri[eệ]u|tr)$/i);
+  if (m) {
+    const val = Math.round(parseFloat(m[1].replace(',', '.')) * 1e6);
+    return Number.isFinite(val) && val >= 1000 && val <= 1e12 ? val : null;
+  }
+  m = s.match(/^(\d+(?:[.,]\d+)?)\s*k$/i);
+  if (m) {
+    const val = Math.round(parseFloat(m[1].replace(',', '.')) * 1e3);
+    return Number.isFinite(val) && val >= 1000 && val <= 1e12 ? val : null;
+  }
+  const stripped = s.replace(/\s*(?:đ|₫|vnđ|vnd)$/i, '').replace(/\s+/g, '');
+  if (!/^\d+$/.test(stripped) && !/^\d{1,3}([.,])\d{3}(\1\d{3})*$/.test(stripped)) return null;
+  const val = Number(stripped.replace(/[.,]/g, ''));
+  return Number.isFinite(val) && val >= 1000 && val <= 1e12 ? Math.round(val) : null;
+}
 function evaluateTarget(currentPrice, targetPrice) {
   if (!Number.isFinite(currentPrice) || currentPrice < 0 || !Number.isFinite(targetPrice) || targetPrice <= 0) return null;
   const diff = currentPrice - targetPrice;
@@ -935,7 +954,9 @@ function mergePricePoints(basePts, historyEntries) {
     for (const pt of basePts) {
       if (!pt || !Number.isFinite(pt.p)) continue;
       const t = pt.t instanceof Date && !isNaN(+pt.t) ? pt.t : null;
-      byDay.set(dayKey(t), { t, p: pt.p });
+      const dk = dayKey(t);
+      if (dk === '' && byDay.has('')) continue;
+      byDay.set(dk, { t, p: pt.p });
     }
   }
   const sorted = [...byDay.values()].sort((a, b) => (a.t ? +a.t : -Infinity) - (b.t ? +b.t : -Infinity));
@@ -1147,6 +1168,13 @@ function buildCmpState(targetItem) {
 /* ---------- chi tiết một sản phẩm (kiểu camelcamelcamel) ---------- */
 function openDetail(key, refresh, keepCmp) {
   const i = S.items.find(x => x.key === key); if (!i) { $('dlg').close(); return; }
+  let targetDraft = null;
+  if (refresh && S.open === key) {
+    const tp = $('targetPrice');
+    if (tp && document.activeElement === tp) {
+      targetDraft = { val: tp.value, s: tp.selectionStart, e: tp.selectionEnd };
+    }
+  }
   if (S.open !== key && !keepCmp) { S.cmp15Key = ''; S.cmpDstKey = ''; S.cmpModel = ''; S.cmpPickOpen = false; }
   S.open = key;
   if (S.id === DEFAULT_ID && !S.tamLive.at && !tamInflight) fetchTamLive();
@@ -1293,10 +1321,11 @@ function openDetail(key, refresh, keepCmp) {
     <section class="card target-box"><h3>🎯 Canh giá mục tiêu</h3>
       <div>${targetMsg}</div>
       <div class="target-row">
-        <input type="text" inputmode="numeric" id="targetPrice" value="${curTarget ? esc(fmt(curTarget)) : ''}" placeholder="Nhập giá mục tiêu (vd: 17.500.000)" aria-label="Giá mục tiêu" autocomplete="off">
+        <input type="text" inputmode="numeric" id="targetPrice" value="${curTarget ? esc(fmt(curTarget)) : ''}" placeholder="vd: 17.500.000 hoặc 17,5 tr" aria-label="Giá mục tiêu" autocomplete="off">
         <button type="button" class="btn tint cmp15-btn" id="targetSave">Lưu mục tiêu</button>
         ${curTarget ? '<button type="button" class="btn cmp15-btn" id="targetClear">Xoá</button>' : ''}
       </div>
+      <div class="sub" id="targetErr" style="color:var(--up);margin-top:4px" hidden></div>
       ${presets.length ? `<div class="cmp15-opts">${presets.map(p => `<button type="button" class="cmp15-pill" data-tpreset="${p.price}">${esc(p.label)} (${fmtC(p.price)})</button>`).join('')}</div>` : ''}
     </section>
     <div class="stats"><div><span>Thấp nhất</span><b>${fmt(i.lo)}</b></div><div><span>Cao nhất</span><b>${fmt(i.hi)}</b></div>
@@ -1312,6 +1341,14 @@ function openDetail(key, refresh, keepCmp) {
     ${sameGrp.length > 1 ? `<section class="card" style="margin-top:10px">${bars(`Cùng nhóm: ${i.group}`, scale(sameGrp.sort((a, b) => b.v - a.v)
       .map(x => ({ label: x.label, v: x.v, text: fmt(x.v), me: x === i })), 'v'))}</section>` : ''}`;
   if (!refresh || !$('dlg').open) $('dlg').showModal();
+  if (targetDraft) {
+    const tp = $('targetPrice');
+    if (tp) {
+      tp.value = targetDraft.val;
+      tp.focus();
+      try { tp.setSelectionRange(targetDraft.s, targetDraft.e); } catch { }
+    }
+  }
   const est = i.est ? (i.pts.find(x => x.t)?.t || today) : null;
   drawLine($('dlgChart'), series(i.pts, t0), t0, { label: 'Lịch sử giá ' + i.label, estUntil: est && est > t0 ? est : null, target: curTarget });
   seg($('dlgRange')); seg($('upSeg'));
@@ -1336,6 +1373,7 @@ document.addEventListener('input', e => {
   if (k === 'pin') S.hk.pinCase = ''; // gõ % pin thì trường hợp pin suy lại theo số
   saveUpgradePrefs();
   quietCmp = true; openDetail(S.open, true); quietCmp = false;
+  if ($('radarBox')?.open) renderRadar();
   const again = $(el.id); if (again) { again.focus(); try { again.setSelectionRange(pos, pos); } catch { } }
 });
 
@@ -1363,7 +1401,8 @@ async function load(link, live) {
     const all = parseCSV(text);
     if (!all.length) throw 1;
     const same = live && S.link === link;
-    S.headers = all[0]; S.rows = all.slice(1); S.link = link; S.id = ref.id; S.gid = ref.gid; S.history = history;
+    S.headers = all[0]; S.rows = all.slice(1); S.link = link; S.id = ref.id; S.gid = ref.gid;
+    S.history = same ? (history || S.history) : history;
     if (!same) {
       S.group = ''; S.q = ''; $('q').value = ''; S.watchOnly = false; S.hitOnly = false; S.rawJ = null; S.open = null;
       try { S.watch = new Set(JSON.parse(localStorage.getItem(`watch:${ref.id}:${ref.gid}`) || '[]')); } catch { S.watch = new Set(); }
@@ -1468,11 +1507,13 @@ document.addEventListener('click', e => {
     return;
   }
   if (t.closest('#targetSave') && S.open) {
-    const raw = ($('targetPrice')?.value || '').replace(/\D/g, '');
-    const val = +raw;
-    if (Number.isFinite(val) && val > 0 && val <= 1e12) {
-      S.targets[S.open] = Math.round(val); S.watch.add(S.open); saveTargets(); saveWatch(); render();
+    const val = parseTargetInput($('targetPrice')?.value || '');
+    if (val === null) {
+      const errEl = $('targetErr');
+      if (errEl) { errEl.textContent = 'Nhập giá VNĐ hợp lệ (vd: 17.500.000 hoặc 17,5 tr)'; errEl.hidden = false; }
+      return;
     }
+    S.targets[S.open] = val; S.watch.add(S.open); saveTargets(); saveWatch(); render();
     return;
   }
   if (t.closest('#targetClear') && S.open) {
@@ -1492,8 +1533,8 @@ document.addEventListener('click', e => {
   const upBtn = t.closest('[data-up]'); if (upBtn && S.open) { S.upMode = upBtn.dataset.up; saveUpgradePrefs(); quietCmp = true; openDetail(S.open, true); quietCmp = false; return; }
   const hktBtn = t.closest('[data-hkt]'); if (hktBtn && S.open) { S.hk.type = hktBtn.dataset.hkt; saveUpgradePrefs(); quietCmp = true; openDetail(S.open, true); quietCmp = false; if ($('radarBox')?.open) renderRadar(); return; }
   const hkpBtn = t.closest('[data-hkpin]'); if (hkpBtn && S.open) { S.hk.pinCase = hkpBtn.dataset.hkpin; saveUpgradePrefs(); quietCmp = true; openDetail(S.open, true); quietCmp = false; if ($('radarBox')?.open) renderRadar(); return; }
-  const hkcBtn = t.closest('[data-hkc]'); if (t.closest('[data-hkreset]') && S.open) { S.hk.price = ''; quietCmp = true; openDetail(S.open, true); quietCmp = false; return; }
-  if (hkcBtn && S.open) { S.hk.color = hkcBtn.dataset.hkc; S.hk.price = ''; quietCmp = true; openDetail(S.open, true); quietCmp = false; return; }
+  const hkcBtn = t.closest('[data-hkc]'); if (t.closest('[data-hkreset]') && S.open) { S.hk.price = ''; quietCmp = true; openDetail(S.open, true); quietCmp = false; if ($('radarBox')?.open) renderRadar(); return; }
+  if (hkcBtn && S.open) { S.hk.color = hkcBtn.dataset.hkc; S.hk.price = ''; quietCmp = true; openDetail(S.open, true); quietCmp = false; if ($('radarBox')?.open) renderRadar(); return; }
   const swBtn = t.closest('[data-swap]'); if (swBtn && S.open) { S.cmpModel = swBtn.dataset.smodel || ''; S.cmp15Key = ''; S.cmpDstKey = ''; S.cmpPickOpen = false; openDetail(swBtn.dataset.swap, true, true); return; }
   if (t.id === 'dlgClose' || t === $('dlg')) closeDlg();
 });

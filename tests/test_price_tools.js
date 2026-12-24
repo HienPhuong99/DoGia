@@ -20,7 +20,7 @@ assert.ok(calcMatch, 'Thiếu khối <upgrade-calc>');
 assert.ok(toolsMatch, 'Thiếu khối <price-tools>');
 
 const C = new Function(calcMatch[0] + '\nreturn { hkTier, hkLookup, calcPA1, calcThuHK, compareUpgrade, COLOR_MAP };')();
-const T = new Function(toolsMatch[0] + '\nreturn { safeHttpUrl, safePct, sanitizeTargets, evaluateTarget, targetPresets, parseLocalIsoDate, mergePricePoints, computeChartDomain, sanitizeUpgradePrefs, buildUpgradeLeaderboard };')();
+const T = new Function(toolsMatch[0] + '\nreturn { safeHttpUrl, safePct, sanitizeTargets, parseTargetInput, evaluateTarget, targetPresets, parseLocalIsoDate, mergePricePoints, computeChartDomain, sanitizeUpgradePrefs, buildUpgradeLeaderboard };')();
 
 // 3. safeHttpUrl — chặn XSS URL scheme
 assert.deepStrictEqual(T.safeHttpUrl('https://www.tam300.com/iphone/iphone-15-series'), {
@@ -130,6 +130,31 @@ const mergedDup = T.mergePricePoints(
   [['2026-10-31', 100]]
 );
 assert.strictEqual(mergedDup.length, 1, 'Giá giống hệt liên tiếp phải gộp lại');
+
+// 9b. Hồi quy Claude-Sub #2: basePts có t=null (Giá cũ) KHÔNG được đè baseline t=null của history
+const mergedBaseline = T.mergePricePoints(
+  [{ t: null, p: 20900000 }, { t: T.parseLocalIsoDate('2026-11-24'), p: 19900000 }],
+  [['', 21400000], ['2026-11-18', 20900000], ['2026-11-24', 19900000]]
+);
+assert.deepStrictEqual(mergedBaseline.map(x => x.p), [21400000, 20900000, 19900000], 'Không được mất baseline 21.4tr từ history');
+
+// 9c. Hồi quy Claude-Sub #4: parseTargetInput hỗ trợ "17,5 triệu", "500k", chặn số mơ hồ "17.5"
+assert.strictEqual(T.parseTargetInput('17,5 triệu'), 17500000);
+assert.strictEqual(T.parseTargetInput('17.5tr'), 17500000);
+assert.strictEqual(T.parseTargetInput('500k'), 500000);
+assert.strictEqual(T.parseTargetInput('17.500.000'), 17500000);
+assert.strictEqual(T.parseTargetInput('17,500,000'), 17500000);
+assert.strictEqual(T.parseTargetInput('17500000đ'), 17500000);
+assert.strictEqual(T.parseTargetInput('17.5'), null);
+assert.strictEqual(T.parseTargetInput('17,5'), null);
+assert.strictEqual(T.parseTargetInput('0'), null);
+assert.strictEqual(T.parseTargetInput('abc'), null);
+assert.strictEqual(T.parseTargetInput(''), null);
+
+// 9d. Hồi quy Claude-Sub #1 & #3 & UX notes (kiểm tra wire-up trong index.html)
+assert.match(html, /HK_INPUTS\[e\.target\.id\][\s\S]{0,400}renderRadar\(\)/, 'HK_INPUTS phải gọi renderRadar() khi gõ ô pin/trừ hình thức');
+assert.match(html, /S\.history\s*=\s*same\s*\?\s*\(history\s*\|\|\s*S\.history\)\s*:\s*history;/, 'load() phải giữ S.history khi refresh cùng sheet');
+assert.match(html, /if\s*\(S\.hitOnly\s*&&\s*!hitItems\.length\)\s*S\.hitOnly\s*=\s*false;/, 'Phải tự tắt lọc Chạm mục tiêu khi xoá mục tiêu cuối');
 
 // 10. computeChartDomain — không bẹp trục khi mục tiêu quá xa, không NaN khi giá phẳng
 const domIn = T.computeChartDomain([18000000, 19000000], 17500000);
